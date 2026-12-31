@@ -2,6 +2,8 @@ package io.github.airajena.nirnay.sim;
 
 import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.sim.SimulatedWorld.Result;
+import io.github.airajena.nirnay.sim.bank.BankType;
+import io.github.airajena.nirnay.sim.bank.Faults;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;

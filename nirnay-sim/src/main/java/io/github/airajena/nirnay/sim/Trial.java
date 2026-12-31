@@ -2,6 +2,8 @@ package io.github.airajena.nirnay.sim;
 
 import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.sim.Checker.Violation;
+import io.github.airajena.nirnay.sim.bank.BankType;
+import io.github.airajena.nirnay.sim.bank.Faults;
 import java.util.List;
 import java.util.function.Consumer;
 

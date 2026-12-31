@@ -5,6 +5,7 @@ import io.github.airajena.nirnay.core.Books;
 import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.core.Payout;
 import io.github.airajena.nirnay.core.ReviewReason;
+import io.github.airajena.nirnay.sim.bank.SimulatedBank;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -27,7 +28,7 @@ class Judgement {
     }
 
     /** The bank's amount wins over ours (FR-12). */
-    Money amountToBook(BankFile.Row row, Money requested) {
+    Money amountToBook(SimulatedBank.Row<Reference> row, Money requested) {
         return row.amount();
     }
 
@@ -40,7 +41,7 @@ class Judgement {
     }
 
     /** Once, whatever happens (FR-20). */
-    void send(Design.World world, SimulatedBank.Request request) {
+    void send(Design.World world, SimulatedBank.Request<Reference> request) {
         world.send(request);
     }
 

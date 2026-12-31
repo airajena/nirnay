@@ -1,6 +1,9 @@
 package io.github.airajena.nirnay.sim;
 
 import io.github.airajena.nirnay.core.Money;
+import io.github.airajena.nirnay.sim.bank.Answer;
+import io.github.airajena.nirnay.sim.bank.BankType;
+import io.github.airajena.nirnay.sim.bank.SimulatedBank;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -105,7 +108,7 @@ abstract class SimpleDesign implements Design {
             return;
         }
         Set<Reference> listed = new HashSet<>();
-        for (BankFile.Row row : file.rows()) {
+        for (SimulatedBank.Row<Reference> row : file.rows()) {
             listed.add(row.reference());
             if (row.reference().payout() != payout) {
                 continue;
@@ -155,7 +158,7 @@ abstract class SimpleDesign implements Design {
         SentAttempt attempt = attempts.get(reference.attempt());
         attempt.lastSentAt = now;
         attempt.timesSent++;
-        world.send(new SimulatedBank.Request(reference, amount, now.plus(REQUEST_VALID_FOR)));
+        world.send(new SimulatedBank.Request<>(reference, amount, now.plus(REQUEST_VALID_FOR)));
     }
 
     protected final void refundInDoubt() {

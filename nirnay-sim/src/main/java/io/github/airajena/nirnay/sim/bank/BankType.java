@@ -1,10 +1,10 @@
-package io.github.airajena.nirnay.sim;
+package io.github.airajena.nirnay.sim.bank;
 
 import io.github.airajena.nirnay.core.BankProfile;
 import java.time.Duration;
 
 /** The four kinds of banks (docs/09 §3). They differ in what makes a second payment possible. */
-enum BankType {
+public enum BankType {
     /** Recognises a repeated reference for ever. */
     A(Duration.ofDays(365), false),
     /** Recognises it for five minutes, and then pays again. */
@@ -15,7 +15,7 @@ enum BankType {
     D(Duration.ZERO, false);
 
     /** Longer than any request travels in the simulation. */
-    static final Duration MAX_WANDER = Duration.ofHours(6);
+    public static final Duration MAX_WANDER = Duration.ofHours(6);
 
     private final Duration remembersReferencesFor;
     private final boolean honoursExpiry;
@@ -34,7 +34,7 @@ enum BankType {
     }
 
     /** What we know about this bank. It is true: the simulated banks follow their profile. */
-    BankProfile profile() {
+    public BankProfile profile() {
         return new BankProfile(honoursExpiry, Duration.ofMinutes(1), Duration.ofMinutes(1), MAX_WANDER);
     }
 }

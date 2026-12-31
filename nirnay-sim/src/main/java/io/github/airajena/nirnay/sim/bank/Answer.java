@@ -1,9 +1,9 @@
-package io.github.airajena.nirnay.sim;
+package io.github.airajena.nirnay.sim.bank;
 
 import io.github.airajena.nirnay.core.Fact.Signal;
 
 /** What a bank says about a request. It is not always true. */
-enum Answer {
+public enum Answer {
     PAID(Signal.SUCCESS),
     DECLINED(Signal.DECLINED),
     REFUSED(Signal.REFUSED);
@@ -14,7 +14,7 @@ enum Answer {
         this.signal = signal;
     }
 
-    Signal asFact() {
+    public Signal asFact() {
         return signal;
     }
 }

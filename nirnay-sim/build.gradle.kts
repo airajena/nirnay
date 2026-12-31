@@ -2,10 +2,11 @@
 
 plugins {
     id("nirnay.java-conventions")
+    `java-library`
 }
 
 dependencies {
-    implementation(project(":nirnay-core"))
+    api(project(":nirnay-core"))
 
     testImplementation(libs.archunit)
 }

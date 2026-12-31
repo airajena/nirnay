@@ -1,6 +1,6 @@
 package io.github.airajena.nirnay.sim;
 
-import io.github.airajena.nirnay.core.Money;
+import io.github.airajena.nirnay.sim.bank.SimulatedBank.Row;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -9,10 +9,7 @@ import java.util.List;
  *
  * @param statedRows the number of rows according to the last line of the file
  */
-record BankFile(LocalDate date, List<Row> rows, int statedRows) {
-
-    /** A payment ({@code debit}) or money that came back. */
-    record Row(int number, Reference reference, boolean debit, Money amount) {}
+record BankFile(LocalDate date, List<Row<Reference>> rows, int statedRows) {
 
     BankFile {
         rows = List.copyOf(rows);

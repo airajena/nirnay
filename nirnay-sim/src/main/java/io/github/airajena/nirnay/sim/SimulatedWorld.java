@@ -2,6 +2,11 @@ package io.github.airajena.nirnay.sim;
 
 import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.sim.Design.Message;
+import io.github.airajena.nirnay.sim.bank.Answer;
+import io.github.airajena.nirnay.sim.bank.BankType;
+import io.github.airajena.nirnay.sim.bank.Dice;
+import io.github.airajena.nirnay.sim.bank.Faults;
+import io.github.airajena.nirnay.sim.bank.SimulatedBank;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -52,7 +57,7 @@ final class SimulatedWorld {
     private final Faults faults;
     private final Consumer<String> log;
     private final Scheduler scheduler;
-    private final SimulatedBank bank;
+    private final SimulatedBank<Reference> bank;
     private final List<Design> designs = new ArrayList<>();
     private final List<Contact> sent = new ArrayList<>();
     private final List<Contact> asked = new ArrayList<>();
@@ -66,7 +71,7 @@ final class SimulatedWorld {
         this.log = log;
         this.scheduler =
                 new Scheduler(FIRST_DAY.atStartOfDay(SimulatedBank.ZONE).toInstant());
-        this.bank = new SimulatedBank(
+        this.bank = new SimulatedBank<>(
                 type, faults, scheduler, (reference, answer) -> deliver(reference, new Message.FromBank(answer)));
     }
 
@@ -121,10 +126,8 @@ final class SimulatedWorld {
         for (int i = 0; i < DAYS; i++) {
             LocalDate day = FIRST_DAY.plusDays(i);
             Dice dice = dice("file", i);
-            Instant ready = day.plusDays(1)
-                    .atStartOfDay(SimulatedBank.ZONE)
-                    .toInstant()
-                    .plus(dice.between(Duration.ofHours(1), Duration.ofMinutes(330)));
+            Instant ready =
+                    day.plusDays(1).atStartOfDay(SimulatedBank.ZONE).toInstant().plus(SimulatedBank.fileDelay(dice));
             if (dice.chance(faults.cutOffFile())) {
                 scheduler.at(ready, () -> publish(day, true, dice));
                 ready = ready.plus(Duration.ofHours(2));
@@ -134,9 +137,10 @@ final class SimulatedWorld {
     }
 
     private void publish(LocalDate day, boolean cutOff, Dice dice) {
-        List<BankFile.Row> rows = bank.rowsOf(day);
+        List<SimulatedBank.Row<Reference>> rows = bank.rowsOf(day);
         // Without rows nothing can be cut off. The last line is missing then, which is the same to the reader.
-        List<BankFile.Row> visible = cutOff && !rows.isEmpty() ? rows.subList(0, dice.below(rows.size())) : rows;
+        List<SimulatedBank.Row<Reference>> visible =
+                cutOff && !rows.isEmpty() ? rows.subList(0, dice.below(rows.size())) : rows;
         BankFile file = new BankFile(day, visible, cutOff && rows.isEmpty() ? 1 : rows.size());
         onceOrTwice(() -> designs.forEach(design -> design.onFile(file)));
     }
@@ -173,7 +177,7 @@ final class SimulatedWorld {
         }
 
         @Override
-        public void send(SimulatedBank.Request request) {
+        public void send(SimulatedBank.Request<Reference> request) {
             Reference reference = request.reference();
             sent.add(new Contact(reference, now()));
             int time = timesSent.merge(reference, 1, Integer::sum);
@@ -189,17 +193,16 @@ final class SimulatedWorld {
                 return;
             }
             roll -= faults.tooLateToSend();
-            if (roll < faults.lost()) {
+            Duration travel = faults.travelTime(roll, dice).orElse(null);
+            if (travel == null) {
                 log(reference + ": request is lost");
                 return;
             }
-            roll -= faults.lost();
-            Duration travel = roll < faults.wanders()
-                    ? dice.between(Duration.ofSeconds(30), BankType.MAX_WANDER.minusMinutes(5))
-                    : dice.between(Duration.ofMillis(50), Duration.ofSeconds(3));
             scheduler.after(travel, () -> {
                 log(reference + ": request reaches the bank");
-                bank.receive(request, dice);
+                bank.receive(request, dice)
+                        .ifPresent(reply -> scheduler.after(
+                                reply.after(), () -> deliver(reference, new Message.FromBank(reply.answer()))));
             });
         }
 

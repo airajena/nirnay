@@ -1,12 +1,13 @@
 package io.github.airajena.nirnay.sim;
 
+import io.github.airajena.nirnay.sim.bank.Timeline;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.PriorityQueue;
 
 /** The clock of the simulated world. Time stands still while an event runs, and then jumps to the next one. */
-final class Scheduler {
+final class Scheduler implements Timeline {
 
     /** Far more than any honest run needs. Without it, two events that keep planning each other would run for ever. */
     private static final long MOST_EVENTS = 100_000;
@@ -24,11 +25,13 @@ final class Scheduler {
         this.now = start;
     }
 
-    Instant now() {
+    @Override
+    public Instant now() {
         return now;
     }
 
-    void after(Duration delay, Runnable action) {
+    @Override
+    public void after(Duration delay, Runnable action) {
         at(now.plus(delay), action);
     }
 

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.airajena.nirnay.sim.Compare.Contender;
 import io.github.airajena.nirnay.sim.Compare.Score;
+import io.github.airajena.nirnay.sim.bank.BankType;
+import io.github.airajena.nirnay.sim.bank.Faults;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;

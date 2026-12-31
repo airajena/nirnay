@@ -1,5 +1,6 @@
 package io.github.airajena.nirnay.sim;
 
+import io.github.airajena.nirnay.sim.bank.Dice;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;

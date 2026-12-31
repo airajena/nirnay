@@ -2,6 +2,8 @@ package io.github.airajena.nirnay.sim;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.airajena.nirnay.sim.bank.BankType;
+import io.github.airajena.nirnay.sim.bank.Faults;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.LongStream;

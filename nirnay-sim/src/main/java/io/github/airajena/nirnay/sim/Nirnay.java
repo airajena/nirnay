@@ -18,6 +18,10 @@ import io.github.airajena.nirnay.core.Resolution;
 import io.github.airajena.nirnay.core.Resolver;
 import io.github.airajena.nirnay.core.ReviewReason;
 import io.github.airajena.nirnay.core.Ruling;
+import io.github.airajena.nirnay.sim.bank.Answer;
+import io.github.airajena.nirnay.sim.bank.BankType;
+import io.github.airajena.nirnay.sim.bank.Dice;
+import io.github.airajena.nirnay.sim.bank.SimulatedBank;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -133,7 +137,7 @@ final class Nirnay implements Design {
         if (!bank.judgement().canBeLoaded(file) || !loadedFiles.add(file.date())) {
             return;
         }
-        for (BankFile.Row row : file.rows()) {
+        for (SimulatedBank.Row<Reference> row : file.rows()) {
             if (row.reference().payout() == payout) {
                 learn(attempts.get(row.reference().attempt()), factOf(file.date(), row));
             }
@@ -211,7 +215,7 @@ final class Nirnay implements Design {
         bank.judgement()
                 .send(
                         world,
-                        new SimulatedBank.Request(
+                        new SimulatedBank.Request<>(
                                 attempt.reference, amount, bank.profile().sendBefore(now)));
         return true;
     }
@@ -245,7 +249,7 @@ final class Nirnay implements Design {
         }
     }
 
-    private Fact factOf(LocalDate fileDate, BankFile.Row row) {
+    private Fact factOf(LocalDate fileDate, SimulatedBank.Row<Reference> row) {
         RowId id = new RowId(fileDate, row.number());
         Money booked = bank.judgement().amountToBook(row, amount);
         return row.debit() ? new Settled(id, booked) : new Returned(id, booked);

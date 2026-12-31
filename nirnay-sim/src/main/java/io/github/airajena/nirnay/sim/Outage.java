@@ -1,5 +1,6 @@
 package io.github.airajena.nirnay.sim;
 
+import io.github.airajena.nirnay.sim.bank.Dice;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;

@@ -1,4 +1,4 @@
-package io.github.airajena.nirnay.sim;
+package io.github.airajena.nirnay.sim.bank;
 
 import java.time.Duration;
 import java.util.random.RandomGenerator;
@@ -11,7 +11,7 @@ import java.util.random.RandomGeneratorFactory;
  * payout has the same fate in every design, no matter what else a design does. Without this, designs would be compared
  * under different faults.
  */
-final class Dice {
+public final class Dice {
 
     private static final RandomGeneratorFactory<RandomGenerator> ALGORITHM =
             RandomGeneratorFactory.of("L64X128MixRandom");
@@ -22,7 +22,7 @@ final class Dice {
         this.random = ALGORITHM.create(seed);
     }
 
-    static Dice of(long seed, String question, long... details) {
+    public static Dice of(long seed, String question, long... details) {
         long mixed = mix(seed);
         for (int i = 0; i < question.length(); i++) {
             mixed = mix(mixed + question.charAt(i));
@@ -33,25 +33,25 @@ final class Dice {
         return new Dice(mixed);
     }
 
-    boolean chance(double probability) {
+    public boolean chance(double probability) {
         return random.nextDouble() < probability;
     }
 
-    Duration between(Duration from, Duration to) {
+    public Duration between(Duration from, Duration to) {
         return Duration.ofMillis(random.nextLong(from.toMillis(), to.toMillis()));
     }
 
-    Duration upTo(Duration limit) {
+    public Duration upTo(Duration limit) {
         return between(Duration.ZERO, limit);
     }
 
     /** A whole number from 0 up to, but not including, the limit. */
-    int below(int limit) {
+    public int below(int limit) {
         return random.nextInt(limit);
     }
 
     /** A number from 0 to 1, for choices with several outcomes. */
-    double roll() {
+    public double roll() {
         return random.nextDouble();
     }
 

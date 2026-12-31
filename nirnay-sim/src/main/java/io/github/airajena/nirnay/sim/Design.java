@@ -1,6 +1,9 @@
 package io.github.airajena.nirnay.sim;
 
 import io.github.airajena.nirnay.core.Money;
+import io.github.airajena.nirnay.sim.bank.Answer;
+import io.github.airajena.nirnay.sim.bank.Dice;
+import io.github.airajena.nirnay.sim.bank.SimulatedBank;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -34,7 +37,7 @@ interface Design {
         void after(Duration delay, Runnable action);
 
         /** Sends a request at most once. It may arrive late or never. */
-        void send(SimulatedBank.Request request);
+        void send(SimulatedBank.Request<Reference> request);
 
         /** Asks the bank. The answer is empty for "not found". If the check fails, there is no answer at all. */
         void ask(Reference reference, Consumer<Optional<Answer>> onAnswer);

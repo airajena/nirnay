@@ -1,6 +1,7 @@
 package io.github.airajena.nirnay.sim;
 
 import io.github.airajena.nirnay.sim.Checker.Violation;
+import io.github.airajena.nirnay.sim.bank.BankType;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.LongStream;

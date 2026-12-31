@@ -8,6 +8,7 @@ import io.github.airajena.nirnay.core.Decisions;
 import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.core.Payout;
 import io.github.airajena.nirnay.core.ReviewReason;
+import io.github.airajena.nirnay.sim.bank.SimulatedBank;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -40,7 +41,7 @@ class PlantedMistakesTest {
                 }),
                 mistake("resends after a crash between claim and call", "G1", new Judgement() {
                     @Override
-                    void send(Design.World world, SimulatedBank.Request request) {
+                    void send(Design.World world, SimulatedBank.Request<Reference> request) {
                         world.send(request);
                         boolean crashed = world.dice(
                                         "restart", request.reference().attempt())
@@ -52,7 +53,7 @@ class PlantedMistakesTest {
                 }),
                 mistake("books the requested amount instead of the one in the file", "G2", new Judgement() {
                     @Override
-                    Money amountToBook(BankFile.Row row, Money requested) {
+                    Money amountToBook(SimulatedBank.Row<Reference> row, Money requested) {
                         return requested;
                     }
                 }),
