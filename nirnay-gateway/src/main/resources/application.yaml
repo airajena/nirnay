@@ -28,6 +28,9 @@ spring:
     consumer:
       group-id: nirnay-gateway
       auto-offset-reset: earliest
+    listener:
+      # One reader for every partition, so that a copy that is left alone can still use all of them.
+      concurrency: 6
     producer:
       acks: all
       properties:
