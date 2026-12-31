@@ -26,9 +26,9 @@
 | M7 | Bank files | ✅ |
 | M8 | Refunds in doubt and review cases | ✅ |
 | M9 | Outages and the shared limit | ✅ |
-| M10 | Whole system under random kills | In work: 200 runs |
+| M10 | Whole system under random kills | ✅ |
 | M11 | Operations and security | ✅ |
-| M12 | Measurements and version 1.0 | |
+| M12 | Measurements and version 1.0 | ✅ |
 
 ### M0. Build and CI
 

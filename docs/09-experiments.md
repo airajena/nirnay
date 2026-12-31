@@ -1,6 +1,6 @@
 # 09 · Experiments
 
-> Is Nirnay better than simpler designs, and how is that measured fairly? E1 to E4 are done, E5 follows. Each experiment is described before it is run, so that the result cannot shape the question.
+> Is Nirnay better than simpler designs, and how is that measured fairly? All five experiments are done. Each one was described before it was run, so that the result could not shape the question.
 
 ## 1. Rules for every experiment
 
@@ -67,7 +67,7 @@ Payouts per second on one laptop until p99 passes 100 ms, and which part gives u
 
 ## 5. Results
 
-All results below come from one laptop with JDK 25. They count simulated events, not speed, so every machine gives the same numbers. Fault rates are the defaults of [10](10-bank-simulator.md).
+All results below come from one laptop with JDK 25. E1 to E3 count simulated events, not speed, so every machine gives the same numbers. Fault rates are the defaults of [10](10-bank-simulator.md).
 
 ### E1. Is it safe, and is it better?
 
@@ -186,6 +186,52 @@ In the first run, the first column also counts payouts that were not sent in tim
 | 8 | 0 | 0.0% | 80 |
 
 The limit holds and is used up, whatever the number of copies. The last column shows the price of simple windows: permits are taken at the start of each second, and two full seconds can touch. So the bank can see twice the limit within one second of real time ([ADR-011](adr/ADR-011-shared-check-limit.md)).
+
+### E5. Load
+
+`./gradlew :nirnay-system:loadTest`: one copy of each service with the settings of production, PostgreSQL, Kafka, the simulated banks and the program that sends the requests, all on one laptop with 12 logical processors (i5-11400H) and 16 GB of memory. 15 seconds per step. Four banks take 0.55 seconds for an answer on average.
+
+200 customers:
+
+| Payouts per second | p50 | p99 | Slowest | 99% sent to the bank after | Processors in use, of 12 |
+|---:|---:|---:|---:|---:|---:|
+| **200** (NFR-5) | 6 ms | **11 ms** | 27 ms | 0.2 s | 4.8 |
+| 400 | 6 ms | 19 ms | 44 ms | 0.2 s | 6.8 |
+| 600 | 6 ms | 38 ms | 74 ms | 4.8 s | 8.3 |
+| 800 | 7 ms | 50 ms | 151 ms | 11.2 s | 9.3 |
+| 1,000 | 16 ms | 148 ms | 570 ms | 17.9 s | 10.9 |
+| 1,300 | 223 ms | 788 ms | 1,868 ms | 28.2 s | 11.8 |
+
+No request failed, and every payout was sent in time. **Requests stay below 100 ms up to 800 per second.**
+
+One customer who pays everything from one account:
+
+| Payouts per second | p50 | p99 | Slowest | 99% sent to the bank after |
+|---:|---:|---:|---:|---:|
+| 100 | 6 ms | 13 ms | 20 ms | 0.2 s |
+| 200 | 5 ms | 12 ms | 22 ms | 0.2 s |
+| 400 | 6 ms | 16 ms | 42 ms | 0.2 s |
+| 600 | 6 ms | 24 ms | 73 ms | 4.7 s |
+
+**What gives up first** is sending, somewhere between 400 and 600 per second, and on purpose. The gateway keeps at most 64 payments open per bank. With 0.55 seconds per answer that is 115 per second and bank, or 460 for four banks. Above that, payouts wait in the queue, and customers notice nothing. The limit protects the banks, so it stays.
+
+To see what comes next, the same test ran with 256 open calls (`-Pcalls=256`). The queue is gone, and the processors of the laptop are the limit:
+
+| Payouts per second | p99 | Failed | 99% sent to the bank after | Processors in use, of 12 |
+|---:|---:|---:|---:|---:|
+| 600 | 43 ms | 0 | 0.2 s | 9.1 |
+| 800 | 180 ms | 0 | 0.6 s | 11.7 |
+| 1,000 | 728 ms | 108 of 15,000 | 4.3 s | 11.8 |
+
+**What the first measurements found.** All three were mistakes of ours. The first two need load to show. The third appeared after the first was corrected, and the random kills found it:
+
+| Found | Before | After |
+|---|---|---|
+| Each copy read all six partitions with one thread | From 600 per second on, attempts expired unsent | One reader for each partition |
+| Every new payout locked the row of its account at once, to check a foreign key. PostgreSQL had to write the list of all waiting requests into each new version of the row | One customer, 100 per second: p99 3.0 s | 13 ms. The key is checked at the commit, and the money is taken last |
+| With several readers on virtual threads, a copy could go silent for ever after its start | 21 of 200 runs under random kills | Platform threads ([ADR-015](adr/ADR-015-platform-threads.md)) |
+
+**Limits of this measurement.** Everything shares one laptop, so a real installation has other numbers. This disk confirms a write after 27 microseconds. A server that waits for a safe write needs more time for every commit.
 
 ### Decision after M2
 

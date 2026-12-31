@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Steps 3 to 6 of the one transaction (design §8): read everything we know about a payout, let the rules judge it, and
- * carry out the next action until there is nothing left to do. Then post the difference, and open or close its case.
+ * carry out the next action until there is nothing left to do. Then open or close its case, and post the difference.
  *
  * <p>The caller holds the lock on the payout.
  */

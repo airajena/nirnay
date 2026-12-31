@@ -4,7 +4,7 @@
 
 Nirnay (Hindi for "verdict") decides what really happened to an unanswered bank payment, repairs the books when the evidence changes, and does not flood a bank that is already down.
 
-> **Status: early.** The rules, the simulation, the payout service with bank files, refunds and review cases, the gateway with its handling of outages, and the bank simulator work. The rest is being built step by step. See the [plan](docs/13-implementation-plan.md).
+> **Status: version 1.0.** Everything in the [plan](docs/13-implementation-plan.md) is built and measured.
 
 ## The problem
 
@@ -33,6 +33,17 @@ The simplest safe design holds the money and waits for the bank's daily file. It
 
 The fault rates are invented and far worse than in reality, so only the comparison means something. With other kinds of banks the gain is smaller, and in one case a simpler design wins. The [experiments](docs/09-experiments.md) show those rows too.
 
+## Does it hold?
+
+| Question | Answer |
+|---|---|
+| Do the books match the banks after crashes? | 200 of 200 [runs](docs/08-test-plan.md#7-the-whole-system-under-random-kills-m10) with real services, 2,171 random kills and 1,548 network faults |
+| Do the rules hold for every order of events? | 800,000 simulated runs, and every order of up to five facts |
+| How much does one laptop accept? | 200 payouts per second with p99 of 11 ms, and up to 800 below 100 ms ([E5](docs/09-experiments.md#e5-load)) |
+| What gives up first? | Sending, above about 460 per second. That is our own limit of open calls per bank |
+
+The random kills and the load test also found bugs that no other test had shown: an HTTP client that repeats calls on its own, virtual threads that freeze a whole service, and a foreign key that slows down one busy customer. Each is explained where it was fixed: [test plan](docs/08-test-plan.md#7-the-whole-system-under-random-kills-m10), [ADR-015](docs/adr/ADR-015-platform-threads.md), [E5](docs/09-experiments.md#e5-load).
+
 ## Try it
 
 You need Git, Docker for the tests on a real PostgreSQL and Kafka, and any JDK from 17 on. Gradle downloads JDK 25 if it is missing.
@@ -60,6 +71,7 @@ Tests and simulation:
 ./gradlew :nirnay-sim:simulate --args="--seeds 100000"             # the guarantees, 800,000 runs
 ./gradlew :nirnay-sim:compare                                      # the comparison
 ./gradlew :nirnay-system:systemTest                                # the real services under random kills
+./gradlew :nirnay-system:loadTest                                  # how many payouts per second it accepts
 ```
 
 ## Documents

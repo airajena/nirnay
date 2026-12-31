@@ -179,8 +179,8 @@ Every new fact and decision in `nirnay-payouts` takes the same path:
 2. Insert the fact or decision. If it already exists, stop.
 3. Read all facts and decisions, and evaluate them in `nirnay-core`.
 4. Carry out the next action: insert a decision, or an attempt with its outgoing message, or a timer. Then repeat from step 3 until the action is to wait.
-5. Post the difference, once. Update the customer balance and the bank's used risk.
-6. Open, change or close the review case. Update the status. Commit.
+5. Open, change or close the review case. Update the status.
+6. Post the difference, once. Update the customer balance and the bank's used risk. Commit. This comes last, because all payouts of a customer change the same account row, and it stays locked until the commit ([E5](09-experiments.md#e5-load)).
 
 Locks are always taken in the order payout, account, bank risk, so two transactions cannot wait for each other. No call to a bank or to Kafka happens while a payout is locked.
 

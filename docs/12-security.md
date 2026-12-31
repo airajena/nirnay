@@ -43,7 +43,7 @@ Done on 31 December 2026, against the table above.
 | Every SQL statement | Fine. Values are always parameters |
 | Request sizes | **Fixed.** The API had no limit, though this document promised one |
 | Health and metrics | **Fixed.** They moved to a port of their own |
-| Logs of the runs under random kills | No key, secret, password or beneficiary token. Checked by the test in every run |
+| Logs of the 200 runs under random kills | No key, secret, password or beneficiary token. Checked by the test in every run |
 | 83 libraries against the public database of known holes | **Fixed.** Kafka brought old versions of two compression libraries, `snappy-java` and `lz4-java`. We do not use them, and they are raised now |
 | Containers | No root, no extra rights, read-only file system, only the API published, and only on this computer |
 | Whole Git history | No secret |
