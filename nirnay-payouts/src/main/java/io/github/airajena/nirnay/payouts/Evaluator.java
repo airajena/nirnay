@@ -90,7 +90,6 @@ class Evaluator {
                         attempt.id(),
                         attempt.number(),
                         attempt.bankCode(),
-                        attempt.profileVersion(),
                         attempt.bankReference(),
                         payout.amount().paise(),
                         payout.beneficiaryToken(),

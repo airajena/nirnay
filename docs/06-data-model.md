@@ -20,8 +20,6 @@ CREATE TABLE bank_profile (                    -- never updated; a change is a n
   send_valid_for       INTERVAL NOT NULL,      -- sets attempt.send_before
   not_found_margin     INTERVAL NOT NULL,
   max_wander           INTERVAL NOT NULL,      -- sets attempt.listed_until
-  checks_after         INTERVAL[] NOT NULL CHECK (cardinality(checks_after) BETWEEN 0 AND 3),
-  checks_per_second    INT NOT NULL CHECK (checks_per_second > 0),
   PRIMARY KEY (bank_code, version)
 );
 
@@ -200,8 +198,8 @@ CREATE INDEX outbox_unpublished ON outbox (id) WHERE published_at IS NULL;
 | `honours_expiry` | Does the bank reject a request that arrives after its expiry time? |
 | `not_found_margin` | How long after the expiry is "not found" trustworthy? Covers clock differences and slow bank records |
 | `max_wander` | How long can a request travel before the bank handles it? Includes our own longest freeze |
-| `checks_after` | When to ask about one attempt |
-| `checks_per_second` | How often all copies together may ask this bank |
+
+When and how often to ask a bank proves nothing about a payment. These are settings of the gateway, which protects the bank.
 
 ### Finding absent attempts
 
@@ -233,7 +231,8 @@ CREATE TABLE send_task (
   send_before       TIMESTAMPTZ NOT NULL,
   refund_deadline   TIMESTAMPTZ NOT NULL,
   claimed_at        TIMESTAMPTZ,
-  UNIQUE (bank_code, bank_reference)
+  UNIQUE (bank_code, bank_reference),
+  CHECK (state IN ('READY', 'EXPIRED') OR claimed_at IS NOT NULL)
 );
 CREATE INDEX send_task_ready ON send_task (bank_code, send_before) WHERE state = 'READY';
 
@@ -241,7 +240,7 @@ CREATE TABLE check_task (
   attempt_id UUID PRIMARY KEY,                 -- can exist before its send_task: an early StopChecks
   bank_code  TEXT,
   used       INT NOT NULL DEFAULT 0 CHECK (used BETWEEN 0 AND 3),
-  next_at    TIMESTAMPTZ,
+  next_at    TIMESTAMPTZ,                      -- empty after the last check
   deadline   TIMESTAMPTZ,
   stopped_at TIMESTAMPTZ
 );

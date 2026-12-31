@@ -105,7 +105,7 @@ All are settings. The defaults are modelled on public reports about bank transfe
 | Request valid for | 60 s | Bank profile |
 | "Not found" trusted after | expiry + 60 s | Bank profile |
 | Longest time a request can wander | 6 hours | Bank profile |
-| Status checks | after 90 s, 10 min, 110 min; at most 3 | Bank profile |
-| Shared status check limit | 40 per second | Bank profile |
+| Status checks | after 90 s, 10 min, 110 min; at most 3 | Gateway |
+| Shared status check limit | 40 per second | Gateway |
 | Risk limit | set per bank; 0 = off | Bank |
 | Bank call timeout | 5 s | Gateway |

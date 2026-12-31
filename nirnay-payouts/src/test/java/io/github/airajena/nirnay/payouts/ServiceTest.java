@@ -67,7 +67,7 @@ public abstract class ServiceTest {
                 .param("bank", BANK)
                 .update();
         owner.sql("""
-                INSERT INTO bank_profile VALUES (:bank, 1, TRUE, '1 min', '1 min', '6 h', '{90 s, 10 min, 110 min}', 40)
+                INSERT INTO bank_profile VALUES (:bank, 1, TRUE, '1 min', '1 min', '6 h')
                 ON CONFLICT DO NOTHING
                 """).param("bank", BANK).update();
     }

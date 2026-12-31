@@ -17,7 +17,6 @@ public sealed interface Message {
             UUID attemptId,
             int attemptNumber,
             String bankCode,
-            int profileVersion,
             String bankReference,
             long amountPaise,
             String beneficiaryToken,

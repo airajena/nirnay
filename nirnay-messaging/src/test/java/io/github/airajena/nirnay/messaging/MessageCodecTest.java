@@ -23,7 +23,7 @@ class MessageCodecTest {
 
     static Stream<Message> messages() {
         return Stream.of(
-                new SendPayment(ID, ID, 1, "BANK_C", 3, "nir-1", 400_000, "ben_1", NOW, NOW.plusSeconds(60)),
+                new SendPayment(ID, ID, 1, "BANK_C", "nir-1", 400_000, "ben_1", NOW, NOW.plusSeconds(60)),
                 new StopChecks(ID),
                 new BankFact(
                         ID,

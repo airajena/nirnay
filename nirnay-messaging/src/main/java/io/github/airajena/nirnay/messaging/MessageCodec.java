@@ -39,7 +39,7 @@ public final class MessageCodec {
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
             .build();
 
-    String encode(UUID id, Message message, Instant occurredAt) {
+    public String encode(UUID id, Message message, Instant occurredAt) {
         String type = message.getClass().getSimpleName();
         return json.writeValueAsString(new Envelope(id, type, VERSION, occurredAt, json.valueToTree(message)));
     }
