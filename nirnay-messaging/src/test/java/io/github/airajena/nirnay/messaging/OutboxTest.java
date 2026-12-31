@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import io.github.airajena.nirnay.messaging.Message.StopChecks;
+import io.github.airajena.nirnay.messaging.testing.Infrastructure;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,26 +14,19 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** The outbox with crashes planted at every step. */
 class OutboxTest {
 
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
     private static final Clock CLOCK = Clock.systemUTC();
 
-    static {
-        POSTGRES.start();
-    }
-
-    private final DriverManagerDataSource database =
-            new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+    private final DataSource database = Infrastructure.database();
     private final JdbcClient jdbc = JdbcClient.create(database);
     private final TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(database));
     private final Outbox outbox = new Outbox(jdbc, new MessageCodec());

@@ -2,6 +2,7 @@ package io.github.airajena.nirnay.payouts;
 
 import io.github.airajena.nirnay.core.Account;
 import io.github.airajena.nirnay.core.Money;
+import io.github.airajena.nirnay.messaging.testing.Infrastructure;
 import io.github.airajena.nirnay.payouts.PayoutService.Order;
 import io.github.airajena.nirnay.payouts.PayoutService.Outcome;
 import java.util.List;
@@ -11,12 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.kafka.KafkaContainer;
-import org.testcontainers.lifecycle.Startables;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * The whole service on a real PostgreSQL and a real Kafka. All tests share one database, so each works with a client of its own.
@@ -29,26 +26,8 @@ public abstract class ServiceTest {
     protected static final Money AMOUNT = Money.ofPaise(400_000);
     protected static final String BANK = "BANK_C";
 
-    private static final String APP_USER = "nirnay_payouts";
-    private static final String APP_PASSWORD = "only-for-tests";
-
-    // Removed by Testcontainers when the JVM ends.
-    protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
-
-    protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.4.0")
-            // One small broker is enough, and Docker may have little memory.
-            .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx256m");
-
     /** Sees and changes everything. For preparing data and for looking at the result. */
-    protected static final JdbcClient owner;
-
-    static {
-        Startables.deepStart(POSTGRES, KAFKA).join();
-        owner = JdbcClient.create(
-                new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
-        owner.sql("CREATE ROLE " + APP_USER + " LOGIN PASSWORD '" + APP_PASSWORD + "'")
-                .update();
-    }
+    protected static final JdbcClient owner = Infrastructure.OWNER;
 
     private static final AtomicInteger NUMBER = new AtomicInteger();
 
@@ -59,15 +38,8 @@ public abstract class ServiceTest {
     protected FactService facts;
 
     @DynamicPropertySource
-    static void database(DynamicPropertyRegistry settings) {
-        settings.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        settings.add("spring.datasource.username", () -> APP_USER);
-        settings.add("spring.datasource.password", () -> APP_PASSWORD);
-        // One test freezes the database and has to wait this long.
-        settings.add("spring.datasource.hikari.data-source-properties.socketTimeout", () -> "2");
-        settings.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
-        settings.add("spring.flyway.user", POSTGRES::getUsername);
-        settings.add("spring.flyway.password", POSTGRES::getPassword);
+    static void connect(DynamicPropertyRegistry settings) {
+        Infrastructure.connect(settings);
     }
 
     /** A client with one account. */

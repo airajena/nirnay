@@ -3,6 +3,7 @@
 plugins {
     id("nirnay.java-conventions")
     `java-library`
+    `java-test-fixtures`
 }
 
 dependencies {
@@ -11,8 +12,17 @@ dependencies {
     api(libs.spring.boot.kafka)
     implementation(libs.jackson.databind)
 
-    testImplementation(libs.postgresql)
-    testImplementation(libs.testcontainers.postgresql)
+    testFixturesCompileOnly(libs.jspecify)
+    testFixturesApi(platform(libs.junit.bom))
+    testFixturesApi(libs.junit.jupiter)
+    testFixturesApi(platform(libs.spring.boot.bom))
+    testFixturesApi(libs.awaitility)
+    testFixturesApi(libs.postgresql)
+    testFixturesApi(libs.spring.boot.jdbc)
+    testFixturesApi(libs.spring.boot.kafka)
+    testFixturesApi(libs.spring.boot.test)
+    testFixturesApi(libs.testcontainers.kafka)
+    testFixturesApi(libs.testcontainers.postgresql)
 }
 
 tasks.test {

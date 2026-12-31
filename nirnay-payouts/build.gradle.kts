@@ -16,13 +16,9 @@ dependencies {
     implementation(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
 
-    testImplementation(libs.awaitility)
+    testImplementation(testFixtures(project(":nirnay-messaging")))
     testImplementation(libs.jackson.yaml)
     testImplementation(libs.json.schema.validator)
-    testImplementation(libs.postgresql)
-    testImplementation(libs.spring.boot.test)
-    testImplementation(libs.testcontainers.kafka)
-    testImplementation(libs.testcontainers.postgresql)
 }
 
 tasks.register<JavaExec>("createApiKey") {
@@ -34,6 +30,8 @@ tasks.register<JavaExec>("createApiKey") {
 }
 
 tasks.test {
+    // One PostgreSQL and one Kafka at a time. Together they need more memory than Docker often has.
+    mustRunAfter(":nirnay-messaging:test")
     // Starting Spring on a cold JVM takes most of the time, and that is faster without the second compiler.
     jvmArgs("-XX:TieredStopAtLevel=1")
     // Like the service itself, see PayoutsApplication.

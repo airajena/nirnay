@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.airajena.nirnay.core.Fact.RowId;
 import io.github.airajena.nirnay.core.Money;
+import io.github.airajena.nirnay.messaging.testing.Infrastructure;
 import io.github.airajena.nirnay.payouts.FactKind;
 import io.github.airajena.nirnay.payouts.ServiceTest;
 import io.github.airajena.nirnay.payouts.StoredFact;
@@ -187,13 +188,9 @@ class PayoutApiTest extends ServiceTest {
     @Test
     void answers503WhileTheDatabaseIsGone() {
         String body = body(client.account(), 400_000);
-        var docker = POSTGRES.getDockerClient();
-        docker.pauseContainerCmd(POSTGRES.getContainerId()).exec();
-        try {
+        Infrastructure.whileDatabaseIsFrozen(() -> {
             assertProblem(post(clientKey, "k1", body), 503, "UNAVAILABLE");
-        } finally {
-            docker.unpauseContainerCmd(POSTGRES.getContainerId()).exec();
-        }
+        });
         assertThat(post(clientKey, "k1", body).statusCode()).isEqualTo(202);
     }
 

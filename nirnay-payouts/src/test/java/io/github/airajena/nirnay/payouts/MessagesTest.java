@@ -1,5 +1,6 @@
 package io.github.airajena.nirnay.payouts;
 
+import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -8,21 +9,24 @@ import io.github.airajena.nirnay.core.Status;
 import io.github.airajena.nirnay.messaging.Message.SendPayment;
 import io.github.airajena.nirnay.messaging.MessageCodec;
 import io.github.airajena.nirnay.messaging.Topics;
+import io.github.airajena.nirnay.messaging.testing.Infrastructure;
+import io.github.airajena.nirnay.messaging.testing.TopicReader;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.testcontainers.containers.GenericContainer;
 
 /** What travels through Kafka, and what happens when something on the way breaks (docs/07 §4). */
 class MessagesTest extends ServiceTest {
 
-    private static final Topic COMMANDS = new Topic(KAFKA.getBootstrapServers(), Topics.BANK_COMMANDS);
-    private static final Topic DEAD = new Topic(KAFKA.getBootstrapServers(), Topics.dead(Topics.BANK_FACTS));
+    private static final TopicReader COMMANDS = new TopicReader(Topics.BANK_COMMANDS);
+    private static final TopicReader DEAD = new TopicReader(Topics.dead(Topics.BANK_FACTS));
 
     @Autowired
     private KafkaTemplate<String, String> kafka;
@@ -138,14 +142,10 @@ class MessagesTest extends ServiceTest {
     /** I1: Kafka is not needed to accept a payout. */
     @Test
     void payoutsAreAcceptedWhileKafkaIsGone() {
-        pause(KAFKA);
-        StoredPayout payout;
-        try {
-            payout = newPayout();
-        } finally {
-            unpause(KAFKA);
-        }
-        String attempt = attemptsOf(payout.id()).getFirst().toString();
+        AtomicReference<StoredPayout> payout = new AtomicReference<>();
+        Infrastructure.whileKafkaIsFrozen(() -> payout.set(newPayout()));
+        String attempt =
+                attemptsOf(requireNonNull(payout.get()).id()).getFirst().toString();
 
         await().atMost(Duration.ofSeconds(30))
                 .until(() -> !COMMANDS.with(attempt).isEmpty());
@@ -153,17 +153,14 @@ class MessagesTest extends ServiceTest {
 
     /** S5: a fact that arrives while the database is away is not thrown away. */
     @Test
-    void factsWaitWhileTheDatabaseIsGone() throws InterruptedException {
+    void factsWaitWhileTheDatabaseIsGone() {
         StoredPayout payout = newPayout();
         UUID attempt = attemptsOf(payout.id()).getFirst();
-        pause(POSTGRES);
-        try {
+        Infrastructure.whileDatabaseIsFrozen(() -> {
             sendFact(attempt, "SUCCESS", "CALLBACK", "c-1", "");
             // Long enough for the first tries to fail.
-            Thread.sleep(Duration.ofSeconds(4));
-        } finally {
-            unpause(POSTGRES);
-        }
+            LockSupport.parkNanos(Duration.ofSeconds(4).toNanos());
+        });
 
         await().atMost(Duration.ofSeconds(30))
                 .untilAsserted(
@@ -204,19 +201,5 @@ class MessagesTest extends ServiceTest {
 
     private static long count(String sql, Object param) {
         return owner.sql(sql).param(param).query(Long.class).single();
-    }
-
-    private static void pause(GenericContainer<?> container) {
-        container
-                .getDockerClient()
-                .pauseContainerCmd(container.getContainerId())
-                .exec();
-    }
-
-    private static void unpause(GenericContainer<?> container) {
-        container
-                .getDockerClient()
-                .unpauseContainerCmd(container.getContainerId())
-                .exec();
     }
 }

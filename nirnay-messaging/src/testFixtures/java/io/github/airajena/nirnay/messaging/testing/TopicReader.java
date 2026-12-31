@@ -1,4 +1,4 @@
-package io.github.airajena.nirnay.payouts;
+package io.github.airajena.nirnay.messaging.testing;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -11,16 +11,16 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 
 /** Reads a topic from its beginning, so that a test sees every message, no matter when it came. */
-final class Topic implements AutoCloseable {
+public final class TopicReader implements AutoCloseable {
 
     private final KafkaConsumer<String, String> consumer;
     private final List<ConsumerRecord<String, String>> seen = new ArrayList<>();
 
-    Topic(String servers, String name) {
+    public TopicReader(String name) {
         consumer = new KafkaConsumer<>(
                 Map.of(
                         "bootstrap.servers",
-                        servers,
+                        Infrastructure.kafkaServers(),
                         "group.id",
                         "test-" + UUID.randomUUID(),
                         "auto.offset.reset",
@@ -36,7 +36,7 @@ final class Topic implements AutoCloseable {
     }
 
     /** All messages so far that contain this text. */
-    List<String> with(String text) {
+    public List<String> with(String text) {
         consumer.poll(Duration.ofMillis(100)).forEach(seen::add);
         return seen.stream()
                 .map(ConsumerRecord::value)
@@ -45,7 +45,7 @@ final class Topic implements AutoCloseable {
     }
 
     /** The reason why a message was refused. */
-    String reasonFor(String text) {
+    public String reasonFor(String text) {
         return seen.stream()
                 .filter(message -> message.value().contains(text))
                 .map(message -> message.headers().lastHeader("kafka_dlt-exception-message"))

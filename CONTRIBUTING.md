@@ -41,3 +41,4 @@ Scopes: `core`, `sim`, `messaging`, `payouts`, `gateway`, `bank`, `adr`, `deploy
 - A bug fix starts with a test that fails.
 - A test name says what must be true: `lateSuccessAfterRefundBecomesRisk`.
 - No fixed sleeps. Wait for a condition.
+- Tests of the services start PostgreSQL and Kafka in Docker. Without enough memory for that, point `NIRNAY_TEST_POSTGRES` and `NIRNAY_TEST_KAFKA` at throwaway servers of your own. Tests that freeze a server are skipped then.
