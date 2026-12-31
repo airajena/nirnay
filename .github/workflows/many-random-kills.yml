@@ -1,0 +1,49 @@
+# 200 runs of the whole system under random kills (docs/08, §7). Too long for every push, so it is started by hand.
+name: Many random kills
+
+on:
+  workflow_dispatch:
+    inputs:
+      hundreds:
+        description: "Seeds start at this number times 100"
+        type: number
+        default: 1
+
+permissions:
+  contents: read
+
+jobs:
+  random-kills:
+    strategy:
+      # A failed seed must not hide the others.
+      fail-fast: false
+      matrix:
+        part: ["0", "20", "40", "60", "80", "100", "120", "140", "160", "180"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Kill the real services at random, twenty times
+        env:
+          HUNDREDS: ${{ inputs.hundreds }}
+          PART: ${{ matrix.part }}
+        run: |
+          ./gradlew :nirnay-system:systemTest --tests '*theBooks*' -Pruns=20 "-Pseed=$((HUNDREDS * 100 + PART))" | tee runs.txt
+          grep -E '^ +seed [0-9]+: ' runs.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the logs of the services
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: system-logs-${{ matrix.part }}
+          path: nirnay-system/build/system-logs/
