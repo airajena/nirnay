@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.kafka.clients.CommonClientConfigs;
@@ -46,6 +48,9 @@ final class RunningSystem implements AutoCloseable {
     private static final String PAYMENT_KEY = "payment-key-for-tests-0123456789abcdef";
     private static final String FILE_KEY = "file-key-for-tests-0123456789abcdefghi";
     private static final String CALLBACK_SECRET = "callback-secret-for-tests-0123456789abc";
+
+    private static final AtomicInteger NEXT_PORT =
+            new AtomicInteger(ThreadLocalRandom.current().nextInt(12_000, 22_000));
 
     private final HttpClient http = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
@@ -256,11 +261,18 @@ final class RunningSystem implements AutoCloseable {
         }
     }
 
+    /**
+     * Not a port that the operating system suggests. It also gives those to outgoing connections, and then the port is
+     * taken before our service starts, or while it is dead.
+     */
     private static int freePort() {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        while (true) {
+            int port = NEXT_PORT.getAndIncrement();
+            try (ServerSocket _ = new ServerSocket(port)) {
+                return port;
+            } catch (IOException e) {
+                // Somebody else uses it.
+            }
         }
     }
 

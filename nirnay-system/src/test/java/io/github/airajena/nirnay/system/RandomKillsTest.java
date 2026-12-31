@@ -28,6 +28,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class RandomKillsTest {
 
     private static final Duration PATIENCE = Duration.ofSeconds(90);
+    /** How many business days of the banks a run ends by hand. Each bank has one file for each. */
+    private static final int CLOSED_DAYS = 4;
+
     private static final ZoneId BANK_ZONE = ZoneId.of("Asia/Kolkata");
 
     static LongStream seeds() {
@@ -158,14 +161,17 @@ class RandomKillsTest {
         JdbcClient database = system.payoutsDatabase;
         await().atMost(PATIENCE).until(() -> system.services().stream().allMatch(Copy::isHealthy));
         String open = """
-                SELECT (SELECT count(*) FROM attempt WHERE file_proof_at IS NULL)
+                SELECT (SELECT ? * count(DISTINCT bank_code) FROM attempt) - (SELECT count(*) FROM bank_file)
+                     + (SELECT count(*) FROM attempt WHERE file_proof_at IS NULL)
                      + (SELECT count(*) FROM bank_file_row WHERE applied_at IS NULL)
                      + (SELECT count(*) FROM outbox WHERE published_at IS NULL)
                      + (SELECT count(*) FROM payout WHERE status IN ('PROCESSING', 'IN_REVIEW'))
                 """;
-        await("every attempt is in a file, or in none")
+        // All files, because the last one may hold nothing but the return of a payment that we know already.
+        await("every file is applied, and every attempt is in a file, or in none")
                 .atMost(PATIENCE)
-                .until(() -> database.sql(open).query(Long.class).single() == 0);
+                .until(() ->
+                        database.sql(open).param(CLOSED_DAYS).query(Long.class).single() == 0);
         await("all cases are closed").atMost(PATIENCE).until(() -> {
             operator.workOnCases();
             return database.sql("SELECT count(*) FROM review_case WHERE closed_at IS NULL")
