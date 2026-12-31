@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
+import java.util.function.IntUnaryOperator;
 
 /** Decides which payments to ask the bank about in which second. Payments are numbers, times are seconds. */
 abstract class CheckPlan {
@@ -17,6 +18,9 @@ abstract class CheckPlan {
     private final Map<Integer, List<Integer>> dueAt = new HashMap<>();
     private int failuresInARow;
     private int nextProbeAt;
+    private int asked;
+    private int failures;
+    private int failedPercent;
 
     protected final int[] sentAt;
     protected final int[] checks;
@@ -31,9 +35,12 @@ abstract class CheckPlan {
 
     /** Returns the payments to ask about now, and counts the checks. */
     final List<Integer> choose(int second) {
+        failedPercent = asked == 0 ? 0 : 100 * failures / asked;
+        failures = 0;
         List<Integer> due = dueAt.remove(second);
         List<Integer> chosen = select(due == null ? List.of() : due, second);
         chosen.forEach(payment -> checks[payment]++);
+        asked = chosen.size();
         return chosen;
     }
 
@@ -43,6 +50,7 @@ abstract class CheckPlan {
 
     final void failed(int payment, int second) {
         failuresInARow++;
+        failures++;
         planNext(payment, second);
     }
 
@@ -63,6 +71,10 @@ abstract class CheckPlan {
 
     protected final boolean isBankDown() {
         return failuresInARow >= FAILURES_UNTIL_DOWN;
+    }
+
+    protected final int failedPercentInLastSecond() {
+        return failedPercent;
     }
 
     /** Whether one request may find out if the bank is back. At most one every 30 seconds. */
@@ -134,6 +146,26 @@ abstract class CheckPlan {
      * more checks left goes first, then the one with the closest deadline. A probe is never a payment's last check.
      */
     static CheckPlan sharedLimit(int[] sentAt, int perSecond) {
+        return sharedLimit(sentAt, _ -> perSecond);
+    }
+
+    /**
+     * The same, but the limit follows the bank: it starts low after an outage, grows by one in every good second, and
+     * is cut in half when more than one in ten checks of the last second failed.
+     */
+    static CheckPlan followingLimit(int[] sentAt, int most) {
+        return sharedLimit(sentAt, new IntUnaryOperator() {
+            private int limit = Math.max(1, most / 4);
+
+            @Override
+            public int applyAsInt(int failedPercent) {
+                limit = failedPercent > 10 ? Math.max(1, limit / 2) : Math.min(most, limit + 1);
+                return limit;
+            }
+        });
+    }
+
+    private static CheckPlan sharedLimit(int[] sentAt, IntUnaryOperator limitAfterFailures) {
         int[] times = {90, 600, 6600};
         return new CheckPlan(sentAt, times[0]) {
             private final PriorityQueue<Integer> waiting =
@@ -146,6 +178,7 @@ abstract class CheckPlan {
                 waiting.addAll(due);
                 List<Integer> chosen = new ArrayList<>();
                 if (!isBankDown()) {
+                    int perSecond = limitAfterFailures.applyAsInt(failedPercentInLastSecond());
                     while (!waiting.isEmpty() && chosen.size() < perSecond) {
                         chosen.add(waiting.remove());
                     }

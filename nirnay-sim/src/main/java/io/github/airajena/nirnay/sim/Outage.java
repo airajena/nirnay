@@ -43,6 +43,7 @@ final class Outage {
         GROWING_DELAYS("Growing random delays"),
         CIRCUIT_BREAKER("Circuit breaker, no shared limit"),
         THREE_CHECKS("Three checks at fixed times"),
+        FIXED_LIMIT("Nirnay with a fixed limit"),
         NIRNAY("**Nirnay**");
 
         private final String label;
@@ -57,7 +58,8 @@ final class Outage {
                 case GROWING_DELAYS -> CheckPlan.growingRandomDelays(sentAt, dice);
                 case CIRCUIT_BREAKER -> CheckPlan.circuitBreaker(sentAt, dice);
                 case THREE_CHECKS -> CheckPlan.threeChecks(sentAt);
-                case NIRNAY -> CheckPlan.sharedLimit(sentAt, setup.checksPerSecond());
+                case FIXED_LIMIT -> CheckPlan.sharedLimit(sentAt, setup.checksPerSecond());
+                case NIRNAY -> CheckPlan.followingLimit(sentAt, setup.checksPerSecond());
             };
         }
     }
@@ -85,11 +87,11 @@ final class Outage {
         for (Plan plan : Plan.values()) {
             printRow(plan.label, run(plan, Setup.DEFAULT, seed));
         }
-        List<Plan> rivals = List.of(Plan.GROWING_DELAYS, Plan.CIRCUIT_BREAKER, Plan.NIRNAY);
+        List<Plan> rivals = List.of(Plan.GROWING_DELAYS, Plan.CIRCUIT_BREAKER, Plan.FIXED_LIMIT, Plan.NIRNAY);
         vary(
                 "Shared limit per second",
                 new int[] {10, 20, 40, 50, 60, 80},
-                List.of(Plan.NIRNAY),
+                List.of(Plan.FIXED_LIMIT, Plan.NIRNAY),
                 seed,
                 Setup.DEFAULT::withChecksPerSecond);
         vary(
