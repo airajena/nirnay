@@ -67,7 +67,7 @@ Avoiding double payments alone proves little: a system that simply holds the mon
 | S5 | Status checks above the shared limit, with up to 8 copies | 0 |
 | S6 | Known mistakes switched on by purpose | All found by the tests |
 
-**S3 decides whether the services get built.** It is measured in a simulation first ([plan](13-implementation-plan.md), milestone M2). If there is no clear gain, the project stops there and says so.
+**S3 decides whether the services get built.** It is measured in a simulation first ([plan](13-implementation-plan.md), milestone M2). If there is no clear gain, the project stops there and says so. **Result:** the gain is clear, with one small price. See the [decision](09-experiments.md#decision-after-m2).
 
 ## 7. Risks
 

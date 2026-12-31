@@ -17,8 +17,8 @@
 | — | Documents | ✅ |
 | M0 | Build and CI | ✅ |
 | M1 | Core rules | ✅ |
-| M2 | Simulation and comparison | |
-| | **Stop and decide** | |
+| M2 | Simulation and comparison | ✅ |
+| | **Stop and decide** | ✅ [Go on](09-experiments.md#decision-after-m2) |
 | M3 | Payout API, books, the one transaction | |
 | M4 | Messages and timers | |
 | M5 | Bank simulator service | |
