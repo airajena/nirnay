@@ -34,6 +34,9 @@ All of these are invented. They are settings, and every run prints them.
 | Status check fails | 30% |
 | File is ready after midnight | 1 to 5.5 h |
 | Our process crashes between claim and call, so nothing is sent | 3% |
+| Our gateway gets the command too late and proves that nothing was sent | 1% |
+| File is cut off, and complete two hours later | 10% |
+| A message or file reaches us a second time, up to an hour later | 10% |
 
 These rates are far worse than a real bank. Rare trouble has to be common in a test, or a test finds nothing.
 
@@ -44,7 +47,7 @@ These rates are far worse than a real bank. Rare trouble has to be common in a t
 | Says "declined" for a paid transfer, or "paid" for a declined one | E2 |
 | Pays a rupee more or less | E2 |
 | Down for a time, then limited capacity | E3 |
-| Cut-off file, second file for the same day, fee without a reference | M7 |
+| Second file for the same day, fee without a reference | M7 |
 | Hangs without closing the connection, broken body | M6 |
 
 ## 5. Control interface of `nirnay-bank`
