@@ -16,7 +16,7 @@
 |---|---|---|
 | — | Documents | ✅ |
 | M0 | Build and CI | ✅ |
-| M1 | Core rules | |
+| M1 | Core rules | ✅ |
 | M2 | Simulation and comparison | |
 | | **Stop and decide** | |
 | M3 | Payout API, books, the one transaction | |
