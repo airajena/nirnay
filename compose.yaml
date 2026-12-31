@@ -78,7 +78,7 @@ services:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/actuator/health"]
 
   postgres:
-    image: postgres:17
+    image: postgres:19
     restart: unless-stopped
     environment:
       POSTGRES_USER: nirnay_owner
@@ -121,7 +121,7 @@ services:
   # Adds banks, a customer and API keys, and ends. Only runs when it is asked for.
   demo-data:
     profiles: [demo]
-    image: postgres:17
+    image: postgres:19
     environment:
       PGPASSWORD: ${NIRNAY_DB_OWNER_PASSWORD:?run ./gradlew start}
       CLIENT_KEY: ${NIRNAY_DEMO_CLIENT_KEY:?run ./gradlew start}
