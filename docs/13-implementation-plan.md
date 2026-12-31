@@ -21,7 +21,7 @@
 | | **Stop and decide** | ✅ [Go on](09-experiments.md#decision-after-m2) |
 | M3 | Payout API, books, the one transaction | ✅ |
 | M4 | Messages and timers | ✅ |
-| M5 | Bank simulator service | |
+| M5 | Bank simulator service | ✅ |
 | M6 | Gateway | |
 | M7 | Bank files | |
 | M8 | Refunds in doubt and review cases | |
@@ -67,6 +67,8 @@ Outbox, Kafka, dead messages, timers, fact consumer.
 ### M5. Bank simulator service
 
 `nirnay-bank` with the behaviour of M2 over HTTP, daily files and the control interface.
+
+**Done when** every fault of [10](10-bank-simulator.md) that needs no other service can be switched on over HTTP and has a test.
 
 ### M6. Gateway
 

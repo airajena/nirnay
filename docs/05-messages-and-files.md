@@ -58,7 +58,7 @@ A receiver ignores unknown fields and refuses an unknown `type` or `version`. A 
 
 ## 2. The bank's API
 
-This is what the simulator offers. All banks use the same format, because translating formats is not the point of this project.
+This is what `nirnay-bank` offers. Every call needs `Authorization: Bearer <key>`. One key allows payments and status checks, another one only files. All banks use the same format, because translating formats is not the point of this project.
 
 | Call | Answer |
 |---|---|

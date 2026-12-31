@@ -1,0 +1,51 @@
+# Every secret comes from the environment (docs/12).
+spring:
+  application:
+    name: nirnay-bank
+  main:
+    banner-mode: "off"
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      fail-on-null-for-primitives: true
+      accept-float-as-int: false
+
+server:
+  # The control interface has no password, so this service must never be reachable from outside.
+  address: ${NIRNAY_BANK_ADDRESS:127.0.0.1}
+  port: ${NIRNAY_BANK_PORT:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+
+nirnay:
+  bank:
+    seed: ${NIRNAY_BANK_SEED:1}
+    # With 60, an hour of the bank passes in one of our minutes. Only the calendar day stays ours.
+    speed: ${NIRNAY_BANK_SPEED:1}
+    # How long a hanging call keeps its connection.
+    hang-for: 30s
+    callback-url: ${NIRNAY_CALLBACK_URL:http://127.0.0.1:8081/callbacks}
+    payment-key: ${NIRNAY_BANK_PAYMENT_KEY:}
+    file-key: ${NIRNAY_BANK_FILE_KEY:}
+    banks:
+      BANK_A:
+        type: A
+        callback-secret: ${NIRNAY_CALLBACK_SECRET_A:}
+      BANK_B:
+        type: B
+        callback-secret: ${NIRNAY_CALLBACK_SECRET_B:}
+      BANK_C:
+        type: C
+        callback-secret: ${NIRNAY_CALLBACK_SECRET_C:}
+      BANK_D:
+        type: D
+        callback-secret: ${NIRNAY_CALLBACK_SECRET_D:}
