@@ -19,8 +19,6 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 
 /** NFR-12: every alert is fired by breaking the system on purpose, with a real Prometheus and the real rules. */
 @Tag("system")
@@ -87,8 +85,8 @@ class GameDayTest {
 
     /** One file with a row that nobody knows, which the bank replaces later, and one that is cut off. */
     private void breakTheFiles(RunningSystem system, Customers.Customer customer) {
-        everythingWorks(system, "BANK_A", 0);
-        everythingWorks(system, "BANK_B", 1);
+        system.makeReliable("BANK_A", 0);
+        system.makeReliable("BANK_B", 1);
         order(system, customer, "BANK_A");
         order(system, customer, "BANK_B");
         String day = system.bank.sure("GET", "/control", "").get("businessDate").stringValue();
@@ -155,15 +153,6 @@ class GameDayTest {
         } catch (IOException | InterruptedException e) {
             throw new AssertionError(e);
         }
-    }
-
-    private static void everythingWorks(RunningSystem system, String bank, int cutOffFile) {
-        String path = "/control/banks/" + bank;
-        JsonNode faults = system.bank.sure("GET", path, "").get("faults");
-        ObjectNode none = (ObjectNode) faults;
-        faults.propertyNames().forEach(name -> none.put(name, 0));
-        none.put("paid", 1).put("answered", 1).put("cutOffFile", cutOffFile);
-        system.bank.sure("PUT", path + "/faults", none.toString());
     }
 
     private static void mode(RunningSystem system, String bank, String mode) {

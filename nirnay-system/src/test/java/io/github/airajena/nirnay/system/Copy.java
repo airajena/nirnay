@@ -17,13 +17,10 @@ import org.jspecify.annotations.Nullable;
 final class Copy implements AutoCloseable {
 
     /** Small, because five of these run at the same time, and quick to start. */
-    private static final List<String> JVM = List.of(
-            Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-            "-Xmx160m",
-            "-XX:+UseSerialGC",
-            "-XX:TieredStopAtLevel=1",
-            "-Duser.timezone=UTC",
-            "-jar");
+    static final List<String> SMALL = List.of("-Xmx160m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1");
+
+    /** With everything that makes Java fast after a while. */
+    static final List<String> FAST = List.of("-Xmx512m");
 
     private final String name;
     private final int healthPort;
@@ -34,6 +31,7 @@ final class Copy implements AutoCloseable {
 
     /**
      * @param service the name of the module without its prefix
+     * @param jvm options of Java itself
      * @param settings environment variables, as in production
      * @param options settings that only a test changes, such as shorter times
      */
@@ -41,6 +39,7 @@ final class Copy implements AutoCloseable {
             String service,
             String name,
             int healthPort,
+            List<String> jvm,
             Map<String, String> settings,
             List<String> options,
             Path logs,
@@ -48,7 +47,11 @@ final class Copy implements AutoCloseable {
         this.name = name;
         this.healthPort = healthPort;
         this.http = http;
-        List<String> command = new ArrayList<>(JVM);
+        List<String> command = new ArrayList<>();
+        command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        command.addAll(jvm);
+        command.add("-Duser.timezone=UTC");
+        command.add("-jar");
         command.add(System.getProperty("nirnay.jar." + service));
         command.addAll(options);
         program = new ProcessBuilder(command)
@@ -102,6 +105,18 @@ final class Copy implements AutoCloseable {
         } catch (IOException e) {
             return false;
         } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** Everything the service measures, in the text format of Prometheus. */
+    String metrics() {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + healthPort + "/actuator/prometheus"))
+                    .build();
+            return http.send(request, BodyHandlers.ofString()).body();
+        } catch (IOException | InterruptedException e) {
             throw new AssertionError(e);
         }
     }

@@ -27,6 +27,7 @@ import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.common.TopicPartition;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Two copies of each service, the simulated banks, and a network between them that can be disturbed. Every run has its
@@ -38,12 +39,22 @@ final class RunningSystem implements AutoCloseable {
 
     static final List<String> BANKS = List.of("BANK_A", "BANK_B", "BANK_C", "BANK_D");
 
+    /** What a run is for. */
+    enum Purpose {
+        /** Two copies of each service with short waiting times, behind links that can be disturbed. */
+        CHAOS,
+        /** One copy of each service with the settings of production, and nothing in between that costs time. */
+        LOAD
+    }
+
     static final Duration REFUND_DEADLINE = Duration.ofSeconds(14);
     static final Duration LAST_ATTEMPT_BEFORE_DEADLINE = Duration.ofSeconds(7);
     /** The longest a request travels: six hours of the bank. */
     static final Duration LONGEST_TRAVEL = Duration.ofSeconds(3);
 
     private static final int BANK_SPEED = 7200;
+    /** An answer takes 5 to 300 milliseconds on its way. */
+    private static final int BANK_SPEED_UNDER_LOAD = 10;
 
     private static final String PAYMENT_KEY = "payment-key-for-tests-0123456789abcdef";
     private static final String FILE_KEY = "file-key-for-tests-0123456789abcdefghi";
@@ -57,6 +68,7 @@ final class RunningSystem implements AutoCloseable {
             .connectTimeout(Duration.ofSeconds(1))
             .build();
     private final List<Runnable> toClose = new ArrayList<>();
+    private final Purpose purpose;
     private final List<String> databases;
     private final Copy bankService;
 
@@ -76,6 +88,11 @@ final class RunningSystem implements AutoCloseable {
     final JdbcClient gatewayDatabase;
 
     RunningSystem(long seed, Path logs) {
+        this(seed, logs, Purpose.CHAOS);
+    }
+
+    RunningSystem(long seed, Path logs, Purpose purpose) {
+        this.purpose = purpose;
         try {
             Files.createDirectories(logs);
         } catch (IOException e) {
@@ -89,31 +106,33 @@ final class RunningSystem implements AutoCloseable {
         List.of("nirnay-payouts", "nirnay-gateway").forEach(service -> startReadingHere(run + "-" + service));
 
         int bankPort = freePort();
-        List<Integer> gatewayPorts = List.of(freePort(), freePort());
-        List<Integer> payoutsPorts = List.of(freePort(), freePort());
+        List<Integer> gatewayPorts = freePorts();
+        List<Integer> payoutsPorts = freePorts();
         Link toBank = link("bank", List.of(bankPort));
         Link toGateways = link("callbacks", gatewayPorts);
-        callbacks = new Http(http, toGateways.port());
+        callbacks = new Http(http, portOf(toGateways, gatewayPorts.getFirst()));
         Link clients = link("clients", payoutsPorts);
         payoutsToDatabase = linkToDatabase("payouts-database");
         Link gatewayToDatabase = linkToDatabase("gateway-database");
         links = List.of(toBank, toGateways, clients, payoutsToDatabase, gatewayToDatabase);
         bank = new Http(http, bankPort);
-        api = new Http(http, clients.port());
+        api = new Http(http, portOf(clients, payoutsPorts.getFirst()));
 
         Map<String, String> secrets = new HashMap<>();
         BANKS.forEach(code -> secrets.put("NIRNAY_CALLBACK_SECRET_" + code.substring(5), CALLBACK_SECRET));
 
         Map<String, String> bankSettings = new HashMap<>(secrets);
         bankSettings.put("NIRNAY_BANK_SEED", Long.toString(seed));
-        bankSettings.put("NIRNAY_BANK_SPEED", Integer.toString(BANK_SPEED));
+        bankSettings.put("NIRNAY_BANK_SPEED", Integer.toString(isLoad() ? BANK_SPEED_UNDER_LOAD : BANK_SPEED));
         bankSettings.put("NIRNAY_BANK_PAYMENT_KEY", PAYMENT_KEY);
         bankSettings.put("NIRNAY_BANK_FILE_KEY", FILE_KEY);
-        bankSettings.put("NIRNAY_CALLBACK_URL", "http://127.0.0.1:" + toGateways.port() + "/callbacks");
+        bankSettings.put(
+                "NIRNAY_CALLBACK_URL",
+                "http://127.0.0.1:" + portOf(toGateways, gatewayPorts.getFirst()) + "/callbacks");
         bankSettings.put("NIRNAY_BANK_PORT", Integer.toString(bankPort));
         bankService = copy("bank", "bank", bankPort, bankSettings, List.of("--nirnay.bank.hang-for=3s"), logs);
 
-        String bankUrl = "http://127.0.0.1:" + toBank.port() + "/banks";
+        String bankUrl = "http://127.0.0.1:" + portOf(toBank, bankPort) + "/banks";
         payouts = copies(
                 "payouts",
                 payoutsPorts,
@@ -171,6 +190,27 @@ final class RunningSystem implements AutoCloseable {
         return all;
     }
 
+    /** From now on this bank does what it should, except that its files may be cut off. */
+    void makeReliable(String code, int cutOffFile) {
+        String path = "/control/banks/" + code;
+        ObjectNode faults = (ObjectNode) bank.sure("GET", path, "").get("faults");
+        List.copyOf(faults.propertyNames()).forEach(name -> faults.put(name, 0));
+        faults.put("paid", 1).put("answered", 1).put("cutOffFile", cutOffFile);
+        bank.sure("PUT", path + "/faults", faults.toString());
+    }
+
+    private boolean isLoad() {
+        return purpose == Purpose.LOAD;
+    }
+
+    private int portOf(Link link, int behindIt) {
+        return isLoad() ? behindIt : link.port();
+    }
+
+    private List<Integer> freePorts() {
+        return isLoad() ? List.of(freePort()) : List.of(freePort(), freePort());
+    }
+
     private List<Copy> copies(
             String service,
             List<Integer> ports,
@@ -179,21 +219,27 @@ final class RunningSystem implements AutoCloseable {
             Link database,
             Path logs) {
         String name = databases.get(service.equals("payouts") ? 0 : 1);
+        int databasePort = portOf(database, Infrastructure.postgres().getPort());
         Map<String, String> all = new HashMap<>(settings);
-        all.put("NIRNAY_DB_URL", "jdbc:postgresql://127.0.0.1:" + database.port() + "/" + name);
+        all.put("NIRNAY_DB_URL", "jdbc:postgresql://127.0.0.1:" + databasePort + "/" + name);
         all.put("NIRNAY_DB_USER", Infrastructure.APP_USER);
         all.put("NIRNAY_DB_PASSWORD", Infrastructure.PASSWORD);
         all.put("NIRNAY_DB_OWNER", Infrastructure.OWNER_NAME);
         all.put("NIRNAY_DB_OWNER_PASSWORD", Infrastructure.PASSWORD);
         all.put("NIRNAY_KAFKA", Infrastructure.kafkaServers());
-        List<String> allOptions = new ArrayList<>(options);
+        List<String> allOptions = new ArrayList<>(isLoad() ? List.of() : options);
+        if (isLoad() && service.equals("gateway")) {
+            allOptions.add("--nirnay.gateway.calls-per-bank=" + Integer.getInteger("nirnay.load.calls", 64));
+        }
         allOptions.add("--spring.kafka.consumer.group-id=" + name.replaceAll("_[a-z]+$", "") + "-nirnay-" + service);
-        // Kafka gives the work of a dead copy to the other one after this time.
-        allOptions.add("--spring.kafka.consumer.properties.session.timeout.ms=6000");
-        allOptions.add("--spring.kafka.consumer.properties.heartbeat.interval.ms=1000");
-        allOptions.add("--nirnay.metrics.every=500ms");
-        allOptions.add("--spring.datasource.hikari.maximum-pool-size=8");
-        allOptions.add("--spring.datasource.hikari.data-source-properties.socketTimeout=5");
+        if (!isLoad()) {
+            // Kafka gives the work of a dead copy to the other one after this time.
+            allOptions.add("--spring.kafka.consumer.properties.session.timeout.ms=6000");
+            allOptions.add("--spring.kafka.consumer.properties.heartbeat.interval.ms=1000");
+            allOptions.add("--nirnay.metrics.every=500ms");
+            allOptions.add("--spring.datasource.hikari.maximum-pool-size=8");
+            allOptions.add("--spring.datasource.hikari.data-source-properties.socketTimeout=5");
+        }
         List<Copy> copies = new ArrayList<>();
         for (int port : ports) {
             Map<String, String> own = new HashMap<>(all);
@@ -212,7 +258,8 @@ final class RunningSystem implements AutoCloseable {
             Map<String, String> settings,
             List<String> options,
             Path logs) {
-        Copy copy = new Copy(service, name, healthPort, settings, options, logs, http);
+        Copy copy =
+                new Copy(service, name, healthPort, isLoad() ? Copy.FAST : Copy.SMALL, settings, options, logs, http);
         toClose.add(copy::close);
         return copy;
     }

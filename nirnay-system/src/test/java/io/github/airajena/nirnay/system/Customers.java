@@ -75,22 +75,29 @@ final class Customers {
 
     /** Banks behave exactly as their profiles say, so nobody may be paid twice. */
     void register(JdbcClient database) {
+        // Two days is longer than any request travels, and covers the days that the test ends early.
+        addBanks(database, RISK_LIMIT_PAISE, "4 s", "1 s", "48 h");
+        all.forEach(customer -> add(database, customer));
+        addKey(database, OPERATOR_KEY, "asha", "OPERATOR");
+    }
+
+    static void addBanks(
+            JdbcClient database, long riskLimitPaise, String sendValidFor, String notFoundMargin, String maxWander) {
         RunningSystem.BANKS.forEach(bank -> {
             database.sql("INSERT INTO bank_risk (bank_code, limit_paise) VALUES (?, ?)")
-                    .params(bank, RISK_LIMIT_PAISE)
+                    .params(bank, riskLimitPaise)
                     .update();
-            // Two days is longer than any request travels, and covers the days that the test ends early.
-            database.sql("INSERT INTO bank_profile VALUES (?, 1, ?, '4 s', '1 s', '48 h')")
-                    .params(bank, bank.equals("BANK_C"))
+            database.sql("INSERT INTO bank_profile VALUES (?, 1, ?, ?::INTERVAL, ?::INTERVAL, ?::INTERVAL)")
+                    .params(bank, bank.equals("BANK_C"), sendValidFor, notFoundMargin, maxWander)
                     .update();
         });
-        all.forEach(customer -> {
-            database.sql("INSERT INTO account (id, client_id, available_paise) VALUES (?, ?, ?)")
-                    .params(customer.account(), customer.name(), customer.balancePaise())
-                    .update();
-            addKey(database, customer.apiKey(), customer.name(), "CLIENT");
-        });
-        addKey(database, OPERATOR_KEY, "asha", "OPERATOR");
+    }
+
+    static void add(JdbcClient database, Customer customer) {
+        database.sql("INSERT INTO account (id, client_id, available_paise) VALUES (?, ?, ?)")
+                .params(customer.account(), customer.name(), customer.balancePaise())
+                .update();
+        addKey(database, customer.apiKey(), customer.name(), "CLIENT");
     }
 
     private static void addKey(JdbcClient database, String key, String owner, String role) {
