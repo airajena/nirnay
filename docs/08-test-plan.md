@@ -18,7 +18,7 @@
 
 A checker that shares code with the thing it checks can be wrong in the same way. Therefore:
 
-- The simulation and full-stack checkers read only **the bank's own record** and **the ledger**. They do not use `nirnay-core`.
+- The simulation and full-stack checkers read only **the bank's own record** and **the ledger**. They use no rule of `nirnay-core`, only its types for money and account names. An architecture test enforces this.
 - Expected values in rule tests are written by hand from the tables in the [design](03-design.md), not computed.
 
 ## 3. Rules (M1)
@@ -43,17 +43,18 @@ After each run the checker verifies G1 to G7. A failure prints the seed, and `./
 
 A test suite that never fails proves nothing. Each known mistake can be switched on, and the suite must catch it:
 
-| Mistake | Breaks |
-|---|---|
-| Trust an early "not found" | G1 |
-| Treat a cut-off file as complete | G1 |
-| Book the requested amount, not the one in the file | G2 |
-| Post a recovery outside the formula | G3 |
-| Never open a case for a conflict without a file | G7 |
-| Resend after a crash between claim and call | G1 |
-| Read the risk limit first, then add to it | G6 |
-| Count a status check after making it | G5 |
-| Skip the payout lock | G2 |
+| Mistake | Breaks | Tested since |
+|---|---|---|
+| Trust an early "not found" | G1 | M2 |
+| Treat a cut-off file as complete | G1 | M2 |
+| Book the requested amount, not the one in the file | G2 | M2 |
+| Post a recovery outside the formula | G3 | M2 |
+| Never open a case for a conflict without a file | G7 | M2 |
+| Resend after a crash between claim and call | G1 | M2 |
+| Read the risk limit first, then add to it | G6 | M2 |
+| Ask until there is an answer, or before 90 seconds have passed | G5 | M2 |
+| Count a status check after making it | G5 | M9 |
+| Skip the payout lock | G2 | M3 |
 
 Mistakes in the rules are planted through a test-only strategy, never through a switch in production code. In addition, a mutation test changes the compiled core automatically and counts how many changes the tests notice (NFR-8).
 
