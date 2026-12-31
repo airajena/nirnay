@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.function.Consumer;
@@ -89,8 +90,9 @@ class RandomKillsTest {
             Operator operator = new Operator(system.api, random.split());
             closeEverything(system, operator);
 
-            List<String> violations = new Checker(system.payoutsDatabase, system.bank)
-                    .check(customers, answers, operator.writtenOffPaise());
+            List<String> violations = new ArrayList<>(new Checker(system.payoutsDatabase, system.bank)
+                    .check(customers, answers, operator.writtenOffPaise()));
+            operator.puzzles().forEach(puzzle -> violations.add("G7 broken: nobody can settle " + puzzle));
             assertThat(secretsIn(logs)).as("secrets in a log").isEmpty();
             System.out.printf(
                     "seed %d: %d s, %d kills, %d times trouble in the network, %d cases closed, payouts %s%n",
@@ -172,12 +174,12 @@ class RandomKillsTest {
                 .atMost(PATIENCE)
                 .until(() ->
                         database.sql(open).param(CLOSED_DAYS).query(Long.class).single() == 0);
-        await("all cases are closed").atMost(PATIENCE).until(() -> {
+        await("every case that can be closed is closed").atMost(PATIENCE).until(() -> {
             operator.workOnCases();
             return database.sql("SELECT count(*) FROM review_case WHERE closed_at IS NULL")
                             .query(Long.class)
                             .single()
-                    == 0;
+                    == operator.puzzles().size();
         });
     }
 

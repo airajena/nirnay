@@ -2,6 +2,8 @@ package io.github.airajena.nirnay.system;
 
 import io.github.airajena.nirnay.system.Http.Reply;
 import java.io.IOException;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.SplittableRandom;
 import tools.jackson.databind.JsonNode;
@@ -13,6 +15,7 @@ final class Operator {
 
     private final Http api;
     private final SplittableRandom random;
+    private final Map<String, String> puzzles = new HashMap<>();
     private int closed;
     private long writtenOffPaise;
 
@@ -41,7 +44,7 @@ final class Operator {
         } else if (reasons.contains("MONEY_OWED")) {
             act(one, "PAY_CUSTOMER");
         } else {
-            throw new AssertionError("with all files loaded, nobody should have to look at " + one);
+            puzzles.put(one.get("id").toString(), one.toString());
         }
     }
 
@@ -72,6 +75,11 @@ final class Operator {
         } catch (IOException | InterruptedException e) {
             throw new AssertionError(method + " " + path, e);
         }
+    }
+
+    /** Cases that no action can close. With all files loaded, there should be none. */
+    Collection<String> puzzles() {
+        return puzzles.values();
     }
 
     int closed() {
