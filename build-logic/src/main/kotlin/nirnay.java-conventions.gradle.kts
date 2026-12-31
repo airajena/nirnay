@@ -14,7 +14,7 @@ plugins {
 }
 
 group = "io.github.airajena.nirnay"
-version = "0.1.0-SNAPSHOT"
+version = "1.0.0"
 
 // Precompiled scripts have no generated "libs", so the catalog is read by name.
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
