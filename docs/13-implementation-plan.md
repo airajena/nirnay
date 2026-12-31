@@ -22,7 +22,7 @@
 | M3 | Payout API, books, the one transaction | ✅ |
 | M4 | Messages and timers | ✅ |
 | M5 | Bank simulator service | ✅ |
-| M6 | Gateway | |
+| M6 | Gateway | ✅ |
 | M7 | Bank files | |
 | M8 | Refunds in doubt and review cases | |
 | M9 | Outages and the shared limit | |

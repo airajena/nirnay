@@ -24,7 +24,7 @@ A receiver ignores unknown fields and refuses an unknown `type` or `version`. A 
 | Field | Meaning |
 |---|---|
 | `payoutId`, `attemptId`, `attemptNumber` | What this is |
-| `bankCode`, `profileVersion` | Which rules apply |
+| `bankCode` | Where to send it |
 | `bankReference` | Our unique reference at the bank |
 | `amountPaise`, `beneficiaryToken` | What to pay |
 | `sendBefore` | Never send at or after this time |
@@ -63,10 +63,10 @@ This is what `nirnay-bank` offers. Every call needs `Authorization: Bearer <key>
 | Call | Answer |
 |---|---|
 | `POST /banks/{code}/payments` with `reference`, `amountPaise`, `beneficiary`, `validUntil` | `200` with `status` `PAID`, `DECLINED`, `REFUSED` or `PENDING`, or no answer at all |
-| `GET /banks/{code}/payments/{reference}` | `200` with the same body, or `404` for "not found" |
+| `GET /banks/{code}/payments/{reference}` | `200` with the same body, or `404` with `status` `NOT_FOUND` |
 | `GET /banks/{code}/files/{date}` | The daily file, or `404` if it is not ready |
 
-A `4xx` other than a clear decline, any `5xx`, a broken body and a timeout all mean the same: **we do not know.** Only a complete, valid answer becomes a fact.
+A `4xx` other than a clear decline, any `5xx`, a broken body and a timeout all mean the same: **we do not know.** Only a complete, valid answer about our own reference becomes a fact. A plain `404` is not enough: a proxy or a wrong address answers like that too, and "not found" can be a proof.
 
 ## 3. The daily file
 
@@ -102,4 +102,5 @@ X-Bank-Signature: t=1799555403,v1=5f8c…
 - `v1` is HMAC-SHA256 over `t`, a dot and the raw body, with the secret of that bank. The comparison takes constant time.
 - `t` must be within five minutes of our clock. A repeat inside that time is harmless, because the message ID is the source key.
 - The gateway answers `204` only after the fact is stored. Otherwise the bank should try again.
-- A wrong signature gives `401`, and nothing is stored except a counter.
+- A wrong signature gives `401`, and nothing is stored.
+- `NOT_FOUND` is refused here. It counts from the moment of our question, and a callback has no question.

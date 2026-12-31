@@ -1,0 +1,65 @@
+# Every secret comes from the environment (docs/12). Only this service has a key that can move money.
+spring:
+  application:
+    name: nirnay-gateway
+  main:
+    banner-mode: "off"
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${NIRNAY_DB_URL:jdbc:postgresql://127.0.0.1:5432/nirnay_gateway}
+    username: ${NIRNAY_DB_USER:nirnay_gateway}
+    password: ${NIRNAY_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 3
+        socketTimeout: 10
+  flyway:
+    user: ${NIRNAY_DB_OWNER:nirnay_owner}
+    password: ${NIRNAY_DB_OWNER_PASSWORD:}
+    placeholders:
+      app_user: ${spring.datasource.username}
+  kafka:
+    bootstrap-servers: ${NIRNAY_KAFKA:127.0.0.1:9092}
+    consumer:
+      group-id: nirnay-gateway
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+      properties:
+        # The outbox tries again anyway, so give up quickly instead of holding a database connection.
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+
+server:
+  address: ${NIRNAY_ADDRESS:127.0.0.1}
+  port: ${NIRNAY_PORT:8081}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+
+nirnay:
+  gateway:
+    bank-url: ${NIRNAY_BANK_URL:http://127.0.0.1:8082/banks}
+    payment-key: ${NIRNAY_BANK_PAYMENT_KEY:}
+    call-timeout: 5s
+    callback-max-age: 5m
+    # Calls of one kind that may be open at one bank at the same time. A hanging bank only blocks its own.
+    calls-per-bank: 64
+    checks-after: 90s, 10m, 110m
+    callback-secrets:
+      BANK_A: ${NIRNAY_CALLBACK_SECRET_A:}
+      BANK_B: ${NIRNAY_CALLBACK_SECRET_B:}
+      BANK_C: ${NIRNAY_CALLBACK_SECRET_C:}
+      BANK_D: ${NIRNAY_CALLBACK_SECRET_D:}

@@ -195,9 +195,13 @@ Outgoing messages are rows in an **outbox**, written in the same transaction and
 3. If no row changed, stop. Someone else has it, or it expired.
 4. Only now call the bank, outside any transaction.
 
-A `READY` task past its expiry becomes `EXPIRED` and yields `NOT_SENT`. A crash after step 2 leaves `SENDING` without a result. We cannot know whether the call was made, so there is no fact and the attempt stays `UNKNOWN`.
+A `READY` task past its expiry becomes `EXPIRED` and yields `NOT_SENT`. So does a claimed task whose worker notices, just before the call, that the time is over. A crash after step 2 leaves `SENDING` without a result. We cannot know whether the call was made, so there is no fact and the attempt stays `UNKNOWN`.
 
-**The gap that remains.** A process can freeze between steps 2 and 4 and send much later. No lock in our database can stop that, because the bank never sees our lock. Only the bank's own expiry check closes the gap. For other banks, the longest wander time in the profile must include the longest freeze we accept.
+**Status checks** follow the same pattern: the check is counted first, then the question is asked. The time of the question is noted before the call, because it decides what "not found" proves. The next check is planned from the last one, so a gateway that was away for hours does not ask three times in a row.
+
+**A pool per bank.** Every bank has one lane for sending and one for asking, each with a fixed number of open calls. A worker needs a free place before it claims a task, because the time of a claimed task is running. A hanging bank fills only its own lanes.
+
+**The gap that remains.** A process can freeze between the last look at the clock and the call and send much later. No lock in our database can stop that, because the bank never sees our lock. Only the bank's own expiry check closes the gap. For other banks, the longest wander time in the profile must include the longest freeze we accept.
 
 ## 10. Refunds in doubt
 
