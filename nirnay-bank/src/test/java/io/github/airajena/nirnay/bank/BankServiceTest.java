@@ -106,6 +106,22 @@ class BankServiceTest {
     }
 
     @Test
+    void remembersHowOftenItWasCalled() {
+        pay("BANK_A", 400_000, Instant.now().plusSeconds(60));
+        pay("BANK_A", 400_000, Instant.now().plusSeconds(60));
+        check("BANK_A");
+
+        assertThat(read(control("GET", "/banks/BANK_A/calls", "")).valueStream())
+                .filteredOn(calls -> calls.get("reference").stringValue().equals(reference))
+                .singleElement()
+                .satisfies(calls -> {
+                    assertThat(calls.get("payments").intValue()).isEqualTo(2);
+                    assertThat(calls.get("checks").intValue()).isEqualTo(1);
+                });
+        assertThat(moved("BANK_A")).as("type A recognises the repeat").containsExactly(400_000L);
+    }
+
+    @Test
     void paysAndTellsTheTruthEverywhere() {
         HttpResponse<String> paid = pay("BANK_C", 400_000, Instant.now().plusSeconds(60));
         assertThat(paid.statusCode()).isEqualTo(200);

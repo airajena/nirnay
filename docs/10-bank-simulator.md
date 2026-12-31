@@ -63,6 +63,7 @@ It exists only in the simulator, has no password, and listens on localhost only.
 | `PUT /control/banks/{code}/mode` | `NORMAL`, `DOWN` (every call fails) or `HANGING` (every call stays silent) |
 | `PUT /control/banks/{code}/capacity` | `callsPerSecond`: how many payments and checks it can handle. The rest gets an error. `0` means no limit |
 | `GET /control/banks/{code}/movements` | Returns the answer key |
+| `GET /control/banks/{code}/calls` | How often we paid and checked each reference, including repeats that the bank ignored |
 | `POST /control/banks/{code}/files/{date}/rows` | Adds a row to a file, such as a fee. A file that was already read changes too |
 
 **Two clocks.** Delays of hours would make tests take hours, so the setting `speed` lets the time of the banks run faster. The business date is separate and follows our calendar, because Nirnay works out from the date which files could list a payment. Closing a day by hand is safe only when no request is still on its way.

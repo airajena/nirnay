@@ -15,9 +15,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 
 /** One simulated bank, safe for many threads. */
 final class Bank {
+
+    /** How often we were called about one reference. Repeats show up here even if the bank ignored them. */
+    record Calls(String reference, int payments, int checks) {}
 
     /** Whether the bank can be reached at all. */
     enum Mode {
@@ -128,6 +132,15 @@ final class Bank {
     /** The answer key: the money that really moved. */
     synchronized List<SimulatedBank.Movement<String>> movements() {
         return rules.movements();
+    }
+
+    synchronized List<Calls> calls() {
+        return Stream.concat(requests.keySet().stream(), checks.keySet().stream())
+                .distinct()
+                .sorted()
+                .map(reference ->
+                        new Calls(reference, requests.getOrDefault(reference, 0), checks.getOrDefault(reference, 0)))
+                .toList();
     }
 
     BankType type() {

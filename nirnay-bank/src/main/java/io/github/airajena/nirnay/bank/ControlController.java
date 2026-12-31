@@ -92,6 +92,12 @@ class ControlController {
                 .toList();
     }
 
+    /** Whether anybody was asked or paid more often than allowed. */
+    @GetMapping("/banks/{code}/calls")
+    List<Bank.Calls> calls(@PathVariable String code) {
+        return banks.bank(code).calls();
+    }
+
     /** Adds a row to a daily file, such as a fee. A file that was already read changes too. */
     @PostMapping("/banks/{code}/files/{date}/rows")
     @ResponseStatus(HttpStatus.NO_CONTENT)
