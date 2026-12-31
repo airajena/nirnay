@@ -66,7 +66,8 @@ class BankController {
         }
         return bank.find(reference)
                 .map(answer -> status(reference, answer.name()))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                .orElseGet(() ->
+                        ResponseEntity.status(HttpStatus.NOT_FOUND).body(new PaymentStatus(reference, "NOT_FOUND")));
     }
 
     @GetMapping(value = "/files/{date}", produces = "text/plain;charset=UTF-8")

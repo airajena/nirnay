@@ -177,6 +177,7 @@ class BankServiceTest {
 
         change("BANK_D", node -> node);
         assertThat(check("BANK_D").statusCode()).isEqualTo(404);
+        assertThat(read(check("BANK_D")).get("status").stringValue()).isEqualTo("NOT_FOUND");
         assertThat(moved("BANK_D")).isEmpty();
     }
 
