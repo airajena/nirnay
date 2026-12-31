@@ -19,7 +19,9 @@ The keys that move money at a bank, the callbacks we believe, customer balances,
 | Someone changes history | Hides a loss | The application has no right to update or delete facts, decisions or entries |
 | Stolen database copy | Exposes API keys and account numbers | API keys are stored as SHA-256 of 256 random bits. Only beneficiary tokens are stored |
 | Harmful file | Wrong bookings, memory full | Strict format, limits for line length and rows, reading as a stream |
-| Flood of requests | Service down | Request size limit, connection limits, timeouts |
+| Huge request | Memory full | API and callbacks take at most 16 KB, and only with a known length |
+| Flood of requests | Service down | Connection limits and timeouts. No limit per client, see §6 |
+| Client reads our metrics | Learns how much money is at risk | Metrics are on another port, which is not published |
 
 ## 3. Secrets
 
@@ -31,7 +33,22 @@ The keys that move money at a bank, the callbacks we believe, customer balances,
 
 In the provided setup ([compose.yaml](../compose.yaml)), only the API port is published, and only on `127.0.0.1`. The services run without root, without extra rights and with a read-only file system. `./gradlew start` writes random secrets to `.env`. PostgreSQL, Kafka and the simulator's control interface stay inside the container network.
 
-## 5. Not done
+## 5. Review before version 1.0
+
+Done on 31 December 2026, against the table above.
+
+| Looked at | Result |
+|---|---|
+| Every endpoint: key, role, foreign IDs | Fine. Unknown paths need a key too |
+| Every SQL statement | Fine. Values are always parameters |
+| Request sizes | **Fixed.** The API had no limit, though this document promised one |
+| Health and metrics | **Fixed.** They moved to a port of their own |
+| Logs of the runs under random kills | No key, secret, password or beneficiary token. Checked by the test in every run |
+| 83 libraries against the public database of known holes | **Fixed.** Kafka brought old versions of two compression libraries, `snappy-java` and `lz4-java`. We do not use them, and they are raised now |
+| Containers | No root, no extra rights, read-only file system, only the API published, and only on this computer |
+| Whole Git history | No secret |
+
+## 6. Not done
 
 - No second approver for write-offs. Real companies need one.
 - No encryption between the containers.

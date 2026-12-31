@@ -27,7 +27,7 @@
 | M8 | Refunds in doubt and review cases | ✅ |
 | M9 | Outages and the shared limit | ✅ |
 | M10 | Whole system under random kills | In work: 200 runs |
-| M11 | Operations and security | |
+| M11 | Operations and security | ✅ |
 | M12 | Measurements and version 1.0 | |
 
 ### M0. Build and CI
@@ -101,6 +101,8 @@ One command that starts everything in Docker. Random kills and network faults wi
 ### M11. Operations and security
 
 Metrics, dashboard, alerts, runbook, game day, security review.
+
+**Done when** every alert has fired on purpose (NFR-12), and the [review](12-security.md#5-review-before-version-10) has no open point.
 
 ### M12. Measurements and version 1.0
 
