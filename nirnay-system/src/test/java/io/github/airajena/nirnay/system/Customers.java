@@ -23,19 +23,21 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 final class Customers {
 
     static final String OPERATOR_KEY = "nir_operator-of-the-system-test";
+    static final String CLIENT_KEY_START = "nir_key-of-";
+    static final String BENEFICIARY = "ben_of-the-system-test";
 
     /** @param balancePaise what they had before the run */
     record Customer(String name, UUID account, long balancePaise) {
         String apiKey() {
-            return "nir_key-of-" + name;
+            return CLIENT_KEY_START + name;
         }
     }
 
     record Order(Customer customer, String key, String bankCode, long amountPaise, Duration after, boolean twice) {
         String body() {
             return """
-                    {"accountId": "%s", "amountPaise": %d, "bankCode": "%s", "beneficiaryToken": "ben_1"}
-                    """.formatted(customer.account(), amountPaise, bankCode);
+                    {"accountId": "%s", "amountPaise": %d, "bankCode": "%s", "beneficiaryToken": "%s"}
+                    """.formatted(customer.account(), amountPaise, bankCode, BENEFICIARY);
         }
     }
 

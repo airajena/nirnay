@@ -13,6 +13,7 @@ x-service: &service
 
 x-connections: &connections
   NIRNAY_ADDRESS: 0.0.0.0
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
   NIRNAY_KAFKA: kafka:9092
   NIRNAY_BANK_URL: http://bank:8082/banks
   NIRNAY_DB_OWNER: nirnay_owner
@@ -38,7 +39,7 @@ services:
     # A range, so that a second copy finds a port, too: docker compose up --scale payouts=2
     ports: ["127.0.0.1:8080-8081:8080"]
     healthcheck: &health
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9080/actuator/health"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -58,7 +59,7 @@ services:
       NIRNAY_BANK_PAYMENT_KEY: ${NIRNAY_BANK_PAYMENT_KEY:?run ./gradlew start}
     healthcheck:
       <<: *health
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9081/actuator/health"]
     depends_on: *servers
 
   # Stands for the outside world. Its control interface has no password, so its port is not published.
@@ -133,6 +134,32 @@ services:
         -v client_key="$$CLIENT_KEY" -v operator_key="$$OPERATOR_KEY" -f /demo.sql
     depends_on:
       payouts: { condition: service_healthy }
+
+  # Only with: docker compose --profile monitoring up -d
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./deploy/monitoring/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yaml:/etc/prometheus/alerts.yaml:ro
+    mem_limit: 200m
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    # Everybody on this computer can look, and nobody can change anything.
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/nirnay.json
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./deploy/monitoring/grafana.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./deploy/monitoring/dashboards:/etc/grafana/provisioning/dashboards:ro
+    mem_limit: 300m
 
 volumes:
   postgres:

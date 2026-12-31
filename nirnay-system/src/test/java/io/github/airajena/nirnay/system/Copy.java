@@ -26,7 +26,7 @@ final class Copy implements AutoCloseable {
             "-jar");
 
     private final String name;
-    private final int port;
+    private final int healthPort;
     private final HttpClient http;
     private final ProcessBuilder program;
     private final Thread emergencyStop = new Thread(this::stop);
@@ -40,13 +40,13 @@ final class Copy implements AutoCloseable {
     Copy(
             String service,
             String name,
-            int port,
+            int healthPort,
             Map<String, String> settings,
             List<String> options,
             Path logs,
             HttpClient http) {
         this.name = name;
-        this.port = port;
+        this.healthPort = healthPort;
         this.http = http;
         List<String> command = new ArrayList<>(JVM);
         command.add(System.getProperty("nirnay.jar." + service));
@@ -61,9 +61,18 @@ final class Copy implements AutoCloseable {
 
     synchronized void start() {
         try {
-            process = program.start();
+            Process started = program.start();
+            process = started;
+            var _ = started.onExit().thenRun(() -> restart(started));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A service that cannot reach its database while it starts gives up. Docker starts it again, and so do we. */
+    private synchronized void restart(Process ended) {
+        if (ended.equals(process)) {
+            start();
         }
     }
 
@@ -73,16 +82,20 @@ final class Copy implements AutoCloseable {
     }
 
     private synchronized void stop() {
-        if (process != null) {
-            process.destroyForcibly().onExit().join();
+        Process running = process;
+        if (running != null) {
+            // First, so that nobody starts it again.
             process = null;
+            running.destroyForcibly();
+            running.onExit().join();
         }
     }
 
     /** Whether it answers, and reaches its database. */
     boolean isHealthy() {
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health"))
+            HttpRequest request = HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + healthPort + "/actuator/health"))
                     .timeout(Duration.ofSeconds(2))
                     .build();
             return http.send(request, BodyHandlers.discarding()).statusCode() == 200;
@@ -93,8 +106,9 @@ final class Copy implements AutoCloseable {
         }
     }
 
-    int port() {
-        return port;
+    /** Health and metrics. */
+    int healthPort() {
+        return healthPort;
     }
 
     @Override

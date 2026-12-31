@@ -3,6 +3,9 @@ package io.github.airajena.nirnay.system;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,6 +16,7 @@ import java.util.List;
 import java.util.SplittableRandom;
 import java.util.function.Consumer;
 import java.util.stream.LongStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,9 +46,11 @@ class RandomKillsTest {
     void sendingAgainAfterACrashIsNoticed() throws InterruptedException {
         List<String> violations = run(
                 Long.getLong("nirnay.seed", 1),
-                system -> system.gatewayDatabase
-                        .sql("UPDATE send_task SET state = 'READY', claimed_at = NULL WHERE state = 'SENDING'")
-                        .update());
+                system -> system.gatewayDatabase.sql("""
+                                UPDATE send_task
+                                   SET state = 'READY', claimed_at = NULL, send_before = now() + INTERVAL '10 s'
+                                 WHERE state = 'SENDING'
+                                """).update());
 
         assertThat(violations).anyMatch(violation -> violation.startsWith("FR-20"));
     }
@@ -82,6 +88,7 @@ class RandomKillsTest {
 
             List<String> violations = new Checker(system.payoutsDatabase, system.bank)
                     .check(customers, answers, operator.writtenOffPaise());
+            assertThat(secretsIn(logs)).as("secrets in a log").isEmpty();
             System.out.printf(
                     "seed %d: %d s, %d kills, %d times trouble in the network, %d cases closed, payouts %s%n",
                     seed,
@@ -91,6 +98,28 @@ class RandomKillsTest {
                     operator.closed(),
                     statuses(system.payoutsDatabase));
             return violations;
+        }
+    }
+
+    private static List<String> secretsIn(Path logs) {
+        try (Stream<Path> files = Files.list(logs)) {
+            return files.flatMap(file -> {
+                        String text = read(file);
+                        return RunningSystem.secrets().stream()
+                                .filter(text::contains)
+                                .map(secret -> secret + " in " + file);
+                    })
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 

@@ -30,6 +30,9 @@ tasks.register<Test>("systemTest") {
     }
     systemProperty("nirnay.runs", providers.gradleProperty("runs").getOrElse("10"))
     systemProperty("nirnay.seed", providers.gradleProperty("seed").getOrElse("1"))
+    val alerts = rootProject.file("deploy/monitoring/alerts.yaml")
+    inputs.file(alerts)
+    systemProperty("nirnay.alerts", alerts.path)
     val logs = layout.buildDirectory.dir("system-logs").get().asFile
     systemProperty("nirnay.logs", logs.path)
     doFirst { logs.deleteRecursively() }

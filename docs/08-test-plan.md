@@ -79,7 +79,8 @@ Races are started together from a barrier and repeated many times. A test never 
 1. Twelve customers request 60 payouts at four kinds of banks. Each repeats a request until there is an answer, and one in five asks again afterwards. Some cannot afford all their orders.
 2. Meanwhile, every 0.3 to 1.5 seconds, something breaks: a copy is killed without warning, both copies of a service are killed, all connections of one network link are cut, or the link stalls for up to three seconds. The links lie between the services and the database, the bank, the callbacks and the clients.
 3. The days of the banks are ended by hand, some while things still break. Then the chaos stops, the files are applied, and an operator closes every case through the API.
-4. The checker compares the ledger with the banks' own record: G1, G2, G3, G6, G7, at most one payment and three checks per attempt, one payout per order, and every balance.
+4. A service that cannot reach its database while it starts ends itself. As in production, somebody starts it again.
+5. The checker compares the ledger with the banks' own record: G1, G2, G3, G6, G7, at most one payment and three checks per attempt, one payout per order, and every balance. No log may contain a secret.
 
 Hours become seconds. The banks live 7200 times faster, and our own waiting times are shortened by settings. So the first check after 90 seconds is not checked here, but in the simulation and in the tests of the gateway.
 
@@ -92,6 +93,8 @@ Hours become seconds. The banks live 7200 times faster, and our own waiting time
 ```
 
 **What it found:** the HTTP client of the JDK repeats a `GET` on its own when a connection breaks, and that cannot be turned off. One attempt was checked four times, and the extra call was in no limit. The gateway now uses a client that never repeats a call.
+
+The same module holds the [game day](11-operations.md#5-game-day), which fires every alert.
 
 ## 8. What each build enforces
 

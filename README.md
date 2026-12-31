@@ -50,7 +50,7 @@ curl -s http://127.0.0.1:8080/v1/payouts \
 curl -s http://127.0.0.1:8080/v1/payouts/<id>/explanation -H "Authorization: Bearer $key"
 ```
 
-The simulated banks lose requests, answer late and forget to answer, so every payout has a different story. Stop with `docker compose down`.
+The simulated banks lose requests, answer late and forget to answer, so every payout has a different story. Stop with `docker compose down`. A dashboard and alerts are [one command more](docs/11-operations.md).
 
 Tests and simulation:
 

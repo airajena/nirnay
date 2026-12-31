@@ -58,11 +58,14 @@ final class RunningSystem implements AutoCloseable {
     final List<Copy> payouts;
     final List<Copy> gateways;
     final List<Link> links;
+    final Link payoutsToDatabase;
 
     /** What clients and operators call. */
     final Http api;
     /** Everything the simulated banks can be told, and their own record. */
     final Http bank;
+    /** Where the banks report their results. */
+    final Http callbacks;
 
     final JdbcClient payoutsDatabase;
     final JdbcClient gatewayDatabase;
@@ -84,11 +87,12 @@ final class RunningSystem implements AutoCloseable {
         List<Integer> gatewayPorts = List.of(freePort(), freePort());
         List<Integer> payoutsPorts = List.of(freePort(), freePort());
         Link toBank = link("bank", List.of(bankPort));
-        Link callbacks = link("callbacks", gatewayPorts);
+        Link toGateways = link("callbacks", gatewayPorts);
+        callbacks = new Http(http, toGateways.port());
         Link clients = link("clients", payoutsPorts);
-        Link payoutsToDatabase = linkToDatabase("payouts-database");
+        payoutsToDatabase = linkToDatabase("payouts-database");
         Link gatewayToDatabase = linkToDatabase("gateway-database");
-        links = List.of(toBank, callbacks, clients, payoutsToDatabase, gatewayToDatabase);
+        links = List.of(toBank, toGateways, clients, payoutsToDatabase, gatewayToDatabase);
         bank = new Http(http, bankPort);
         api = new Http(http, clients.port());
 
@@ -100,7 +104,7 @@ final class RunningSystem implements AutoCloseable {
         bankSettings.put("NIRNAY_BANK_SPEED", Integer.toString(BANK_SPEED));
         bankSettings.put("NIRNAY_BANK_PAYMENT_KEY", PAYMENT_KEY);
         bankSettings.put("NIRNAY_BANK_FILE_KEY", FILE_KEY);
-        bankSettings.put("NIRNAY_CALLBACK_URL", "http://127.0.0.1:" + callbacks.port() + "/callbacks");
+        bankSettings.put("NIRNAY_CALLBACK_URL", "http://127.0.0.1:" + toGateways.port() + "/callbacks");
         bankSettings.put("NIRNAY_BANK_PORT", Integer.toString(bankPort));
         bankService = copy("bank", "bank", bankPort, bankSettings, List.of("--nirnay.bank.hang-for=3s"), logs);
 
@@ -134,6 +138,18 @@ final class RunningSystem implements AutoCloseable {
                         "--nirnay.gateway.slow-return=3s"),
                 gatewayToDatabase,
                 logs);
+    }
+
+    /** What must never be in a log (NFR-10). */
+    static List<String> secrets() {
+        return List.of(
+                PAYMENT_KEY,
+                FILE_KEY,
+                CALLBACK_SECRET,
+                Infrastructure.PASSWORD,
+                Customers.OPERATOR_KEY,
+                Customers.CLIENT_KEY_START,
+                Customers.BENEFICIARY);
     }
 
     void start() {
@@ -170,20 +186,28 @@ final class RunningSystem implements AutoCloseable {
         // Kafka gives the work of a dead copy to the other one after this time.
         allOptions.add("--spring.kafka.consumer.properties.session.timeout.ms=6000");
         allOptions.add("--spring.kafka.consumer.properties.heartbeat.interval.ms=1000");
+        allOptions.add("--nirnay.metrics.every=500ms");
         allOptions.add("--spring.datasource.hikari.maximum-pool-size=8");
         allOptions.add("--spring.datasource.hikari.data-source-properties.socketTimeout=5");
         List<Copy> copies = new ArrayList<>();
         for (int port : ports) {
             Map<String, String> own = new HashMap<>(all);
             own.put("NIRNAY_PORT", Integer.toString(port));
-            copies.add(copy(service, service + "-" + (copies.size() + 1), port, own, allOptions, logs));
+            int healthPort = freePort();
+            own.put("NIRNAY_MANAGEMENT_PORT", Integer.toString(healthPort));
+            copies.add(copy(service, service + "-" + (copies.size() + 1), healthPort, own, allOptions, logs));
         }
         return copies;
     }
 
     private Copy copy(
-            String service, String name, int port, Map<String, String> settings, List<String> options, Path logs) {
-        Copy copy = new Copy(service, name, port, settings, options, logs, http);
+            String service,
+            String name,
+            int healthPort,
+            Map<String, String> settings,
+            List<String> options,
+            Path logs) {
+        Copy copy = new Copy(service, name, healthPort, settings, options, logs, http);
         toClose.add(copy::close);
         return copy;
     }
