@@ -161,7 +161,7 @@ Reasons are computed, not remembered. When a late file removes the reason, the c
 
 A new attempt is allowed only when every earlier one is proven not paid ([ADR-004](adr/ADR-004-send-once.md)). Three proofs are safe even if the bank does not recognise repeated references:
 
-1. **It never left.** The gateway refused to send it.
+1. **It never left.** The gateway refused to send it, or could not even open a connection.
 2. **It can no longer arrive.** The bank rejects expired requests, the time has passed, and the bank has no record.
 3. **It is absent** from every file that could list it.
 
@@ -249,14 +249,15 @@ Each row is applied in its own transaction. If one fails, the rows behind it sti
 
 ## 12. When a bank goes down
 
-1. **Notice.** Five failed calls in a row mark the bank as down, in the database, for all copies.
-2. **Stop asking.** One probe goes out every 30 seconds. It uses the attempt with the most checks left, and never a last check.
+1. **Notice.** Five failed calls in a row, and no success for a second, mark the bank as down, in the database, for all copies. The second matters: a bank with too many calls refuses some in a row and works again a moment later. Until the second is over, payments need a permit (4).
+2. **Stop asking.** One probe goes out every 30 seconds. It uses the attempt with the most checks left, and never a last check. If no check fits, a waiting payment is the probe.
 3. **Stop sending.** Commands wait as `READY` and expire, which is proof that nothing was sent. Without this, an outage would create thousands of new unknown payments.
-4. **Return slowly.** Checks share one limit per bank and second: most checks left first, then the closest deadline.
+4. **Return slowly.** Checks share one limit per bank and second: most checks left first, then the closest deadline. For ten minutes after an outage, payments need a permit too. Otherwise all that waited would go out at once and knock the bank over again.
+5. **Follow the bank.** The limits start low and grow after every second that used them up. When more than one in ten calls failed in a second, the limit is cut in half. A failed payment also cuts the limit of checks, because checks can wait and new payments cannot.
 
 The shared limit is one row per bank and second. A worker takes permission before it asks, so a crash can waste a permit but never exceed the limit ([ADR-011](adr/ADR-011-shared-check-limit.md)). Two full seconds can touch, so a burst at the border can reach twice the limit within one second of real time.
 
-**"Still pending" and "could not ask" differ.** The first is an answer and uses up a check. The second returns the check only if no connection was opened. After a timeout it stays counted, because the bank may have done the work.
+**"Still pending" and "could not ask" differ.** The first is an answer and uses up a check. The second returns the check only if no connection was opened. A payment without a connection is even proven not sent. After a timeout it stays counted, because the bank may have done the work.
 
 ## 13. Known limits
 

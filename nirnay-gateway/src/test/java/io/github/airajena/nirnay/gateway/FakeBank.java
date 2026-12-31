@@ -10,8 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
@@ -29,7 +30,7 @@ final class FakeBank implements AutoCloseable {
     private final HttpServer server;
     private final CountDownLatch closed = new CountDownLatch(1);
     private final Map<String, Behaviour> behaviours = new ConcurrentHashMap<>();
-    private final List<Call> calls = new CopyOnWriteArrayList<>();
+    private final Queue<Call> calls = new ConcurrentLinkedQueue<>();
 
     FakeBank() {
         try {
@@ -53,7 +54,8 @@ final class FakeBank implements AutoCloseable {
 
     List<Call> calls(String method, String referenceStart) {
         return calls.stream()
-                .filter(call -> call.method().equals(method) && call.reference().startsWith(referenceStart))
+                .filter(call ->
+                        call.method().startsWith(method) && call.reference().startsWith(referenceStart))
                 .toList();
     }
 

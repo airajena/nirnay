@@ -46,6 +46,9 @@ abstract class GatewayTest {
         settings.add("nirnay.gateway.call-timeout", () -> "1s");
         settings.add("nirnay.gateway.calls-per-bank", () -> CALLS_PER_BANK);
         settings.add("nirnay.gateway.checks-after", () -> "400ms, 700ms, 900ms");
+        settings.add("nirnay.gateway.checks-per-second", () -> 1_000);
+        // Many tests let calls fail, and they share the banks.
+        settings.add("nirnay.gateway.failures-until-down", () -> 1_000_000);
         settings.add("nirnay.gateway.expire-every", () -> "100ms");
         for (String bank : List.of("A", "B", "C", "D")) {
             settings.add("nirnay.gateway.callback-secrets.BANK_" + bank, () -> SECRET);

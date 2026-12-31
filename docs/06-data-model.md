@@ -259,31 +259,38 @@ CREATE TABLE check_task (
 );
 CREATE INDEX check_task_due ON check_task (bank_code, used, deadline) WHERE stopped_at IS NULL;
 
-CREATE TABLE bank_state (
+CREATE TABLE bank_state (                      -- shared by all copies
   bank_code     TEXT PRIMARY KEY,
-  failed_in_row INT NOT NULL DEFAULT 0,
-  down_since    TIMESTAMPTZ,
-  next_probe_at TIMESTAMPTZ
+  failed_in_row INT NOT NULL,
+  failing_since TIMESTAMPTZ,                   -- the first failure since the last success
+  down_since    TIMESTAMPTZ,                   -- empty while the bank works
+  next_probe_at TIMESTAMPTZ,
+  back_at       TIMESTAMPTZ,                   -- when the last outage ended
+  CHECK ((failed_in_row = 0) = (failing_since IS NULL)),
+  CHECK ((down_since IS NULL) = (next_probe_at IS NULL))
 );
 
-CREATE TABLE check_window (
+CREATE TABLE call_window (
   bank_code    TEXT NOT NULL,
+  kind         TEXT NOT NULL CHECK (kind IN ('SEND', 'CHECK')),
   second_start TIMESTAMPTZ NOT NULL,
-  used         INT NOT NULL,
-  PRIMARY KEY (bank_code, second_start)
+  allowed      INT NOT NULL CHECK (allowed > 0),
+  used         INT NOT NULL CHECK (used <= allowed),
+  failed       INT NOT NULL,                   -- failures noticed in this second, perhaps of older calls
+  PRIMARY KEY (bank_code, kind, second_start)
 );
 ```
 
-Taking one permit from the shared limit:
+Taking one permit from the shared limit, simplified:
 
 ```sql
-INSERT INTO check_window (bank_code, second_start, used) VALUES (:bank, :second, 1)
-ON CONFLICT (bank_code, second_start)
-DO UPDATE SET used = check_window.used + 1 WHERE check_window.used < :limit
-RETURNING used;
+INSERT INTO call_window AS this (bank_code, kind, second_start, allowed, used, failed)
+VALUES (:bank, :kind, date_trunc('second', clock_timestamp()), <from the last second>, 1, 0)
+ON CONFLICT (bank_code, kind, second_start)
+DO UPDATE SET used = this.used + 1 WHERE this.used + 1 <= this.allowed;
 ```
 
-No row back means "wait for the next second". Old windows are deleted every hour.
+No changed row means "wait for the next second". The first permit of a second sets `allowed` for that second, from the row before: half after many failures, more after a full second, otherwise the same. The second comes from the clock of the database, so copies with different clocks agree on it. Old rows are deleted every hour.
 
 ## 3. What the database guarantees by itself
 
@@ -298,6 +305,7 @@ No row back means "wait for the next second". Old windows are deleted every hour
 | An entry belongs to a payout or to a file row, never both | `CHECK` on `ledger_entry` |
 | One open case per payout | Unique index on `review_case` |
 | Never more than three checks | `CHECK` on `check_task` |
+| Never more calls in a second than allowed | `CHECK` on `call_window` |
 
 The application's database user has no `UPDATE` or `DELETE` right on `fact`, `decision`, `ledger_entry`, `case_resolution` and `bank_profile`. Of a loaded file it can only change when it was checked, and of a row when it was applied. A separate user runs the migrations.
 

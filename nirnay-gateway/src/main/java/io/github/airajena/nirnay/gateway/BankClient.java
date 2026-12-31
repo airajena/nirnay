@@ -2,8 +2,10 @@ package io.github.airajena.nirnay.gateway;
 
 import io.github.airajena.nirnay.messaging.Message.BankFact.Kind;
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
@@ -32,8 +34,18 @@ class BankClient {
      * What we heard.
      *
      * @param detail why there is no usable answer
+     * @param reached false if there was not even a connection. Then the bank provably got nothing
      */
-    record Answer(Kind kind, @Nullable String detail) {
+    record Answer(Kind kind, @Nullable String detail, boolean reached) {
+
+        static Answer of(Kind kind) {
+            return new Answer(kind, null, true);
+        }
+
+        /** Whether the bank told us something, even if it was "still pending". */
+        boolean isUsable() {
+            return detail == null;
+        }
 
         boolean isFinal() {
             return kind == Kind.SUCCESS || kind == Kind.DECLINED || kind == Kind.REFUSED;
@@ -104,6 +116,10 @@ class BankClient {
             return nothing("no answer in " + timeout.toMillis() + " ms");
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
+            // Connecting took too long, or nobody listens. The request itself was never written.
+            if (cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException) {
+                return new Answer(Kind.TIMEOUT, "no connection", false);
+            }
             if (cause instanceof IOException) {
                 return nothing(cause.getClass().getSimpleName());
             }
@@ -132,7 +148,7 @@ class BankClient {
         }
         Kind kind = kindOf(body.status());
         return (kind == Kind.NOT_FOUND) == (code == 404)
-                ? new Answer(kind, null)
+                ? Answer.of(kind)
                 : nothing("HTTP " + code + " with status " + kind);
     }
 
@@ -149,6 +165,6 @@ class BankClient {
     }
 
     private static Answer nothing(String why) {
-        return new Answer(Kind.TIMEOUT, why);
+        return new Answer(Kind.TIMEOUT, why, true);
     }
 }

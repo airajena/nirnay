@@ -4,7 +4,7 @@
 
 Nirnay (Hindi for "verdict") decides what really happened to an unanswered bank payment, repairs the books when the evidence changes, and does not flood a bank that is already down.
 
-> **Status: early.** The rules, the simulation, the payout service with bank files, refunds and review cases, the gateway and the bank simulator work. The rest is being built step by step. See the [plan](docs/13-implementation-plan.md).
+> **Status: early.** The rules, the simulation, the payout service with bank files, refunds and review cases, the gateway with its handling of outages, and the bank simulator work. The rest is being built step by step. See the [plan](docs/13-implementation-plan.md).
 
 ## The problem
 
@@ -18,7 +18,7 @@ Later the bank may send a late success, the same message twice, or a daily file 
 2. **The books follow the verdict.** Nirnay computes what the books should say and posts only the difference. A changed verdict, a wrong amount or a late return needs no special case.
 3. **Each attempt is sent at most once.** A new attempt needs proof that the old one failed. What counts as proof depends on the bank.
 4. **Refunds in doubt have a limit.** At the deadline the customer gets the money back, as long as the money at risk for that bank stays inside a fixed limit.
-5. **All copies share one limit on questions**, so a bank that comes back is not knocked over again.
+5. **All copies share one limit on questions**, so a bank that comes back is not knocked over again. The limit shrinks when the bank struggles.
 
 ## Is it better than something simpler?
 

@@ -90,17 +90,22 @@ class BankClientTest {
 
         for (String reference : List.of("hangs", "stops")) {
             long start = System.nanoTime();
-            assertThat(client.find("BANK_A", reference).detail()).isEqualTo("no answer in 300 ms");
+            Answer answer = client.find("BANK_A", reference);
+            assertThat(answer.detail()).isEqualTo("no answer in 300 ms");
+            assertThat(answer.reached()).isTrue();
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(TIMEOUT.multipliedBy(5));
         }
     }
 
     @Test
-    void aClosedPortIsNoAnswer() {
+    void aClosedPortMeansThatNothingWasSent() {
         URI nobody = bank.url();
         bank.close();
 
-        assertThat(new BankClient(settings(nobody)).pay(task()).kind()).isEqualTo(Kind.TIMEOUT);
+        Answer answer = new BankClient(settings(nobody)).pay(task());
+
+        assertThat(answer.isUsable()).isFalse();
+        assertThat(answer.reached()).isFalse();
     }
 
     @Test
@@ -127,6 +132,10 @@ class BankClientTest {
                 Duration.ofMinutes(5),
                 1,
                 List.of(),
+                1,
+                1,
+                Duration.ofSeconds(1),
+                Duration.ofMinutes(10),
                 Map.of("BANK_A", GatewayTest.SECRET));
     }
 }

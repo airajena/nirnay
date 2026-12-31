@@ -19,9 +19,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -45,6 +47,15 @@ class AtMostOnceTest extends GatewayTest {
 
     @Autowired
     private CheckTaskStore checks;
+
+    @Autowired
+    private BankHealth health;
+
+    @Autowired
+    private CallLimit limit;
+
+    @Autowired
+    private JdbcClient jdbc;
 
     @Autowired
     private Outbox outbox;
@@ -136,6 +147,74 @@ class AtMostOnceTest extends GatewayTest {
                 .containsExactlyInAnyOrder(1, 2, 3);
     }
 
+    /** The same with real questions, and copies that die before, during and after them. */
+    @Test
+    void aCheckCountsEvenIfWeDieWhileAsking() {
+        addTasks(50).forEach(_ -> sender(Clock.systemUTC()).claim(bank));
+
+        askForDays(checks, _ -> {});
+
+        assertThat(calls.values()).allMatch(asked -> asked <= 3).contains(3);
+    }
+
+    /** The planted mistake "count a status check after making it" (docs/08 §5). Then a crash allows a fourth one. */
+    @Test
+    void countingAfterwardsAsksTooOften() {
+        addTasks(50).forEach(_ -> sender(Clock.systemUTC()).claim(bank));
+        CheckTaskStore careless = new CheckTaskStore(jdbc, settings) {
+            @Override
+            Optional<Check> claim(String bankCode, Instant now) {
+                Optional<Check> check = super.claim(bankCode, now);
+                check.ifPresent(claimed -> jdbc.sql(
+                                "UPDATE check_task SET used = used - 1, next_at = now() WHERE attempt_id = ?")
+                        .param(claimed.attemptId())
+                        .update());
+                return check;
+            }
+        };
+
+        askForDays(
+                careless,
+                reference -> jdbc.sql("""
+                        UPDATE check_task SET used = least(3, used + 1) WHERE attempt_id = :attempt
+                        """)
+                        .param("attempt", UUID.fromString(reference.substring(4)))
+                        .update());
+
+        assertThat(calls.values()).anyMatch(asked -> asked > 3);
+    }
+
+    private void askForDays(CheckTaskStore store, Consumer<String> afterAnswer) {
+        BankClient client = new BankClient(settings) {
+            @Override
+            Answer find(String bankCode, String reference) {
+                dieSometimes();
+                calls.merge(reference, 1, Integer::sum);
+                dieSometimes();
+                afterAnswer.accept(reference);
+                return Answer.of(Kind.PENDING);
+            }
+        };
+        for (int hour = 1; hour <= 8; hour++) {
+            Checker checker = new Checker(
+                    transaction,
+                    store,
+                    client,
+                    health,
+                    limit,
+                    settings,
+                    outbox,
+                    Clock.fixed(Instant.now().plus(Duration.ofHours(hour)), ZoneOffset.UTC));
+            for (int i = 0; i < 50; i++) {
+                try {
+                    checker.claim(bank).ifPresent(checker::ask);
+                } catch (Killed e) {
+                    // The next copy goes on.
+                }
+            }
+        }
+    }
+
     /** After an outage of hours, the three questions must not follow each other within one second. */
     @Test
     void keepsTheDistanceBetweenChecksAfterALongPause() {
@@ -181,10 +260,10 @@ class AtMostOnceTest extends GatewayTest {
                 dieSometimes();
                 calls.merge(task.bankReference(), 1, Integer::sum);
                 dieSometimes();
-                return new Answer(Kind.SUCCESS, null);
+                return Answer.of(Kind.SUCCESS);
             }
         };
-        return new Sender(transaction, tasks, checks, client, outbox, clock);
+        return new Sender(transaction, tasks, checks, client, health, limit, outbox, clock);
     }
 
     private static void dieSometimes() {

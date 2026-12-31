@@ -17,7 +17,7 @@
 | B9 | Money returned after days | `RETURNED`, money given back | M1, M2 |
 | B10 | Forgets references, so a repeat would pay twice | We never repeat a reference | M2, M6 |
 | B11 | Very slow | Own worker pool per bank, call timeout | M6 |
-| B12 | Down for hours | Sending and checking stop, one probe, slow return | M9 |
+| B12 | Down for hours | Sending and checking stop, one probe, slow return of both | M9 |
 | B13 | Broken or half answer | Treated as no answer | M6 |
 | B14 | Forged callback | Signature check, `401`, counter | M6 |
 

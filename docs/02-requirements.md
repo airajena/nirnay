@@ -52,8 +52,8 @@ G1 has a condition on purpose. No system can prevent a double payment if the ban
 | FR-23 | "Not found" counts as proof only if the bank honours expiry and was asked after the expiry time plus a margin. | Must | M1, M6 |
 | FR-24 | A message is matched only by its reference, never by amount or time. Without a known reference it is kept as unmatched. | Must | M6 |
 | FR-25 | A status check is counted before it is made. | Must | M6 |
-| FR-26 | After five failed calls in a row the bank counts as down. Sending and checking stop, except one probe every 30 seconds. | Must | M9 |
-| FR-27 | All copies share one limit on status checks per bank and second. | Must | M9 |
+| FR-26 | After five failed calls in a row, and no success for a second, the bank counts as down. Sending and checking stop, except one probe every 30 seconds. Afterwards both return slowly. | Must | M9 |
+| FR-27 | All copies share one limit on status checks per bank and second. It shrinks when calls fail. | Must | M9 |
 
 ### Bank files
 
@@ -106,6 +106,6 @@ All are settings. The defaults are modelled on public reports about bank transfe
 | "Not found" trusted after | expiry + 60 s | Bank profile |
 | Longest time a request can wander | 6 hours | Bank profile |
 | Status checks | after 90 s, 10 min, 110 min; at most 3 | Gateway |
-| Shared status check limit | 40 per second | Gateway |
+| Shared status check limit | at most 40 per second, starting at 10 | Gateway |
 | Risk limit | set per bank; 0 = off | Bank |
 | Bank call timeout | 5 s | Gateway |

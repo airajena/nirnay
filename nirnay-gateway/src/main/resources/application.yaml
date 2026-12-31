@@ -58,6 +58,12 @@ nirnay:
     # Calls of one kind that may be open at one bank at the same time. A hanging bank only blocks its own.
     calls-per-bank: 64
     checks-after: 90s, 10m, 110m
+    # Of all copies together. Carefully low, so that a bank that comes back has room for new payouts.
+    checks-per-second: 40
+    failures-until-down: 5
+    probe-every: 30s
+    # After an outage, payments need a permit too for this long. Otherwise all that waited go out at once.
+    slow-return: 10m
     callback-secrets:
       BANK_A: ${NIRNAY_CALLBACK_SECRET_A:}
       BANK_B: ${NIRNAY_CALLBACK_SECRET_B:}

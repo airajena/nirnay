@@ -1,6 +1,6 @@
 # 09 · Experiments
 
-> Is Nirnay better than simpler designs, and how is that measured fairly? E1 to E3 are done, E4 and E5 follow. Each experiment is described before it is run, so that the result cannot shape the question.
+> Is Nirnay better than simpler designs, and how is that measured fairly? E1 to E4 are done, E5 follows. Each experiment is described before it is run, so that the result cannot shape the question.
 
 ## 1. Rules for every experiment
 
@@ -128,7 +128,7 @@ As expected, nobody can prevent double payments if the bank says "declined" and 
 
 ### E3. An outage
 
-`./gradlew :nirnay-sim:outage`, seed 1.
+**In the simulation.** `./gradlew :nirnay-sim:outage`, seed 1.
 
 | Plan | Checks per payment | Most for one payment | Most in one second after the return | New payouts failed | Time until 95% are answered |
 |---|---:|---:|---:|---:|---:|
@@ -136,30 +136,56 @@ As expected, nobody can prevent double payments if the bank says "declined" and 
 | Growing random delays | 8.2 | 11 | 24 | 0.0% | 35 min |
 | Circuit breaker, no shared limit | 2.4 | 9 | 384 | 7.1% | 9 min |
 | Three checks at fixed times | 3.0 | 3 | 0 | 0.0% | waits for the file |
+| Nirnay with a fixed limit | 1.0 | 2 | 40 | 0.0% | 8 min |
 | **Nirnay** | 1.0 | 2 | 40 | 0.0% | 8 min |
 
 Growing random delays are gentle and simple. They need eight times as many checks and four times as long. The length of the outage changes nothing for Nirnay.
 
-**Where the shared limit stops helping.** It is only as good as its number:
+**A fixed limit is only as good as its number.** The first version of Nirnay had one. If the bank came back weaker than expected, new payouts paid for it, more than with any rival. Now the limit is cut in half when more than one in ten checks fail:
 
-| Shared limit per second | New payouts failed | Time until 95% are answered |
+| Bank handles per second | Growing random delays: failed, time | Circuit breaker: failed, time | Fixed limit of 40: failed, time | Nirnay, at most 40: failed, time |
+|---:|---:|---:|---:|---:|
+| 60 | 2.0%, 37 min | 6.2%, 47 min | **13.4%**, 12 min | 3.2%, 29 min |
+| 80 | 0.0%, 35 min | 10.2%, 25 min | 3.5%, 9 min | 0.8%, 12 min |
+| 100 | 0.0%, 35 min | 7.1%, 9 min | 0.0%, 8 min | 0.0%, 8 min |
+| 200 | 0.0%, 35 min | 1.7%, 2 min | 0.0%, 8 min | 0.0%, 8 min |
+| 400 | 0.0%, 35 min | 0.0%, 1 min | 0.0%, 8 min | 0.0%, 8 min |
+
+A bank with very little room is still better off with growing random delays: 2.0% against 3.2%. A strong bank would be done sooner without any limit.
+
+A highest value that was set too high does less harm as well:
+
+| Highest value per second | Fixed limit: failed, time | Nirnay: failed, time |
 |---:|---:|---:|
-| 10 | 0.0% | 32 min |
-| 20 | 0.0% | 16 min |
-| 40 | 0.0% | 8 min |
-| 50 | 0.0% | 6 min |
-| 60 | 1.9% | 6 min |
-| 80 | 4.1% | 5 min |
+| 20 | 0.0%, 16 min | 0.0%, 16 min |
+| 40 | 0.0%, 8 min | 0.0%, 8 min |
+| 60 | 1.9%, 6 min | 0.4%, 7 min |
+| 80 | 4.1%, 5 min | 0.5%, 7 min |
 
-| Bank handles per second | Growing random delays: failed, time | Circuit breaker: failed, time | Nirnay with a limit of 40: failed, time |
+**With real copies.** `./gradlew :nirnay-gateway:experiment`: two copies of the gateway on a real PostgreSQL. The bank is down for 10 seconds, 1,500 payments wait for an answer, and 50 new payouts per second arrive for 90 seconds.
+
+The first run failed, and that is the most useful result of this experiment. While the bank was down, new payouts had waited, and on its return they all went out at once. The bank refused many, counted as down again, and so on. The simulation had not shown this, because there new payouts never wait. Two changes followed: payments return slowly too, and a bank only counts as down after a second without any success.
+
+| Bank handles per second | New payouts with unknown outcome, first run | After the changes | Waiting payments answered |
 |---:|---:|---:|---:|
-| 60 | 2.0%, 37 min | 6.2%, 47 min | **13.4%**, 12 min |
-| 80 | 0.0%, 35 min | 10.2%, 25 min | 3.5%, 9 min |
-| 100 | 0.0%, 35 min | 7.1%, 9 min | 0.0%, 8 min |
-| 200 | 0.0%, 35 min | 1.7%, 2 min | 0.0%, 8 min |
-| 400 | 0.0%, 35 min | 0.0%, 1 min | 0.0%, 8 min |
+| 60 | 44.3% | 6.0% | not within 90 s |
+| 80 | 26.9% | 1.0% | 95% after 84 s |
+| 100 | 0.0% | 0.5% | 95% after 65 s |
 
-If the bank comes back weaker than expected, a fixed limit hurts new payouts more than any rival does. If the bank comes back strong, the limit only costs time. So the limit has to be set carefully low, and M9 has to look at whether it should follow the failures it sees.
+In the first run, the first column also counts payouts that were not sent in time. After the changes there were none of those. These numbers come from real time on one laptop, so they change a little with every run.
+
+### E4. Copies
+
+`./gradlew :nirnay-gateway:experiment`, 20 seconds each, limit 40 per second.
+
+| Copies | Checks above the limit | Limit left unused | Most within any second of real time |
+|---:|---:|---:|---:|
+| 1 | 0 | 0.0% | 80 |
+| 2 | 0 | 0.0% | 80 |
+| 4 | 0 | 0.0% | 80 |
+| 8 | 0 | 0.0% | 80 |
+
+The limit holds and is used up, whatever the number of copies. The last column shows the price of simple windows: permits are taken at the start of each second, and two full seconds can touch. So the bank can see twice the limit within one second of real time ([ADR-011](adr/ADR-011-shared-check-limit.md)).
 
 ### Decision after M2
 

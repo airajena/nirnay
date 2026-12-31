@@ -44,12 +44,47 @@ class CheckTaskStore {
      * if we die before asking (FR-25).
      */
     Optional<Check> claim(String bankCode, Instant now) {
+        return claim(bankCode, now, checksAfter.size());
+    }
+
+    /** Takes a check for finding out whether a bank is back. Never the last one of an attempt, because it may fail. */
+    Optional<Check> claimProbe(String bankCode, Instant now) {
+        return claim(bankCode, now, checksAfter.size() - 1);
+    }
+
+    boolean hasProbe(String bankCode, Instant now) {
+        return jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM check_task
+                                        WHERE bank_code = :bank AND stopped_at IS NULL AND next_at <= :now
+                                          AND used < :last)
+                        """)
+                .param("bank", bankCode)
+                .param("now", Times.toSql(now))
+                .param("last", checksAfter.size() - 1)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** For a check that provably did not reach the bank, so it does not count. */
+    void giveBack(Check check, Instant nextAt) {
+        jdbc.sql("""
+                UPDATE check_task SET used = used - 1, next_at = :next
+                 WHERE attempt_id = :attempt AND used = :number
+                """)
+                .param("next", Times.toSql(nextAt))
+                .param("attempt", check.attemptId())
+                .param("number", check.number())
+                .update();
+    }
+
+    private Optional<Check> claim(String bankCode, Instant now, int usedBelow) {
         return jdbc.sql("""
                 UPDATE check_task SET used = check_task.used + 1,
                        next_at = :now + (:pauses::INTERVAL[])[check_task.used + 1]
                   FROM send_task
                  WHERE check_task.attempt_id = (SELECT attempt_id FROM check_task
                                                  WHERE bank_code = :bank AND stopped_at IS NULL AND next_at <= :now
+                                                   AND used < :usedBelow
                                                  ORDER BY used, deadline
                                                  LIMIT 1
                                                    FOR UPDATE SKIP LOCKED)
@@ -58,6 +93,7 @@ class CheckTaskStore {
                 """)
                 .param("bank", bankCode)
                 .param("now", Times.toSql(now))
+                .param("usedBelow", usedBelow)
                 .param("pauses", pauses())
                 .query((row, _) -> new Check(
                         row.getObject("attempt_id", UUID.class),

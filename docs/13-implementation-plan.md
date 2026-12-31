@@ -25,7 +25,7 @@
 | M6 | Gateway | ✅ |
 | M7 | Bank files | ✅ |
 | M8 | Refunds in doubt and review cases | ✅ |
-| M9 | Outages and the shared limit | |
+| M9 | Outages and the shared limit | ✅ |
 | M10 | Whole system under random kills | |
 | M11 | Operations and security | |
 | M12 | Measurements and version 1.0 | |
@@ -90,7 +90,7 @@ Risk limit, deadline, cases, resolutions.
 
 ### M9. Outages and the shared limit
 
-Bank state, probes, check windows. Experiments E3 on the real stack, and E4.
+Bank state, probes, call windows. Experiments E3 on the real stack, and E4.
 
 ### M10. Whole system under random kills
 
