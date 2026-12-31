@@ -1,0 +1,75 @@
+# 08 · Test plan
+
+> How we prove that Nirnay keeps its guarantees, and how we make sure the tests themselves are good.
+
+## 1. Levels
+
+| Level | Question | Tool | Runs |
+|---|---|---|---|
+| Rules | Is every combination right? | JUnit, every subset and order | Every build, seconds |
+| Properties | Does it hold for payouts nobody thought of? | jqwik | Every build |
+| Simulation | Does it hold in long, strange histories? | Own single-thread scheduler | 10,000 seeds per build, 100,000 on demand |
+| Database | Do the SQL, constraints and locks work? | Testcontainers | Every build |
+| Races | Do two copies fight correctly? | Testcontainers, many threads | Every build |
+| Contract | Does the service match its API description? | OpenAPI file | Every build |
+| Full stack | Does it survive kills and network faults? | Containers, Toxiproxy | 10 runs in CI, 200 on demand |
+
+## 2. Independence
+
+A checker that shares code with the thing it checks can be wrong in the same way. Therefore:
+
+- The simulation and full-stack checkers read only **the bank's own record** and **the ledger**. They do not use `nirnay-core`.
+- Expected values in rule tests are written by hand from the tables in the [design](03-design.md), not computed.
+
+## 3. Rules (M1)
+
+1. Each row of the verdict table, and each pair of neighbouring rows, to prove the priority.
+2. Each row of the books table for ₹4,000.
+3. Each row of the next-action table.
+4. **Every order:** all subsets of up to five facts and decisions, in every order. Posting step by step must end with the same books as evaluating once, and the used risk must match (NFR-1).
+5. Properties with up to three attempts and random amounts:
+   - postings always add up to zero;
+   - applying anything twice posts nothing;
+   - a new attempt is suggested only if every attempt is proven not paid;
+   - when all evidence is in, the payout is finished or has a review reason (G7).
+
+## 4. Simulation (M2)
+
+One thread, one random generator, one queue of future events. Time jumps from event to event, so two simulated days take a fraction of a millisecond. The same seed always gives the same run. Banks misbehave as described in [10](10-bank-simulator.md). Crashes are possible at every step.
+
+After each run the checker verifies G1 to G7. A failure prints the seed, and `./gradlew :nirnay-sim:simulate --args="--seed 42"` repeats it with a full event log. A seed that found a real bug stays in the build as a test.
+
+## 5. Planted mistakes
+
+A test suite that never fails proves nothing. Each known mistake can be switched on, and the suite must catch it:
+
+| Mistake | Breaks |
+|---|---|
+| Trust an early "not found" | G1 |
+| Treat a cut-off file as complete | G1 |
+| Book the requested amount, not the one in the file | G2 |
+| Post a recovery outside the formula | G3 |
+| Never open a case for a conflict without a file | G7 |
+| Resend after a crash between claim and call | G1 |
+| Read the risk limit first, then add to it | G6 |
+| Count a status check after making it | G5 |
+| Skip the payout lock | G2 |
+
+Mistakes in the rules are planted through a test-only strategy, never through a switch in production code. In addition, a mutation test changes the compiled core automatically and counts how many changes the tests notice (NFR-8).
+
+## 6. Races (M3 to M9)
+
+| Race | Must hold |
+|---|---|
+| Two equal requests at once | One payout |
+| 50 payouts against a balance for 10 | Exactly 10 succeed |
+| 100 refunds against one risk limit | Never above the limit |
+| Two gateways, one attempt | One call at the bank |
+| Eight gateways, one check limit | Never above the limit |
+| A file loads while the absence query runs | No false absence |
+
+Races are started together from a barrier and repeated many times. A test never waits a fixed time for something to happen; it waits for a condition with an upper limit.
+
+## 7. What each build enforces
+
+Formatting, compiler warnings as errors, Error Prone, null checks, architecture rules of the core, all tests above in their build size, core coverage and mutation score, and a secret scan. CI runs on Linux; the core and the simulation also run on Windows and macOS.
