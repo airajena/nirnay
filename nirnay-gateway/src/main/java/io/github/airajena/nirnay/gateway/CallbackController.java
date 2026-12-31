@@ -41,12 +41,15 @@ class CallbackController {
     private final GatewaySettings settings;
     private final SendTaskStore tasks;
     private final Outbox outbox;
+    private final GatewayMetrics metrics;
     private final Clock clock;
     private final JsonMapper json = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
 
-    CallbackController(GatewaySettings settings, SendTaskStore tasks, Outbox outbox, Clock clock) {
+    CallbackController(
+            GatewaySettings settings, SendTaskStore tasks, Outbox outbox, GatewayMetrics metrics, Clock clock) {
+        this.metrics = metrics;
         this.settings = settings;
         this.tasks = tasks;
         this.outbox = outbox;
@@ -66,6 +69,7 @@ class CallbackController {
         Instant now = Times.now(clock);
         String secret = settings.callbackSecrets().get(bankCode);
         if (secret == null || !Signature.isValid(signature, body, secret, now, settings.callbackMaxAge())) {
+            metrics.forgedCallbacks(bankCode).increment();
             return answer(HttpStatus.UNAUTHORIZED);
         }
         Callback callback;

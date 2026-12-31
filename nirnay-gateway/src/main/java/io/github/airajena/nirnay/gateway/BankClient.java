@@ -1,6 +1,8 @@
 package io.github.airajena.nirnay.gateway;
 
 import io.github.airajena.nirnay.messaging.Message.BankFact.Kind;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
@@ -14,6 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 import org.apache.hc.client5.http.ConnectTimeoutException;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -86,14 +89,16 @@ class BankClient {
     }
 
     private final GatewaySettings settings;
+    private final MeterRegistry metrics;
     private final JsonMapper json = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
     private final Map<String, CloseableHttpClient> clients = new HashMap<>();
     private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
 
-    BankClient(GatewaySettings settings) {
+    BankClient(GatewaySettings settings, MeterRegistry metrics) {
         this.settings = settings;
+        this.metrics = metrics;
         // Banks share nothing, not even connections.
         settings.callbackSecrets().keySet().forEach(bank -> clients.put(bank, newClient(settings)));
     }
@@ -136,15 +141,25 @@ class BankClient {
                 task.bankReference(), task.amountPaise(), task.beneficiaryToken(), task.sendBefore()));
         HttpPost request = new HttpPost(address(task.bankCode(), ""));
         request.setEntity(new StringEntity(body, ContentType.APPLICATION_JSON));
-        return call(task.bankCode(), task.bankReference(), request);
+        return measured(task.bankCode(), "pay", () -> call(task.bankCode(), task.bankReference(), request));
     }
 
     Answer find(String bankCode, String reference) {
-        return call(bankCode, reference, new HttpGet(address(bankCode, "/" + reference)));
+        return measured(
+                bankCode, "check", () -> call(bankCode, reference, new HttpGet(address(bankCode, "/" + reference))));
     }
 
     private String address(String bankCode, String path) {
         return settings.bankUrl() + "/" + bankCode + "/payments" + path;
+    }
+
+    /** Calls, and measures how long it took and whether it helped. */
+    private Answer measured(String bankCode, String kind, Supplier<Answer> call) {
+        Timer.Sample start = Timer.start(metrics);
+        Answer answer = call.get();
+        String result = answer.isUsable() ? "answer" : answer.reached() ? "silence" : "no-connection";
+        start.stop(metrics.timer("nirnay.bank.call", "bank", bankCode, "kind", kind, "result", result));
+        return answer;
     }
 
     private Answer call(String bankCode, String reference, HttpUriRequestBase request) {

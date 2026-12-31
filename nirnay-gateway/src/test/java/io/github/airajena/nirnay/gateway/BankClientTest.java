@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.airajena.nirnay.gateway.BankClient.Answer;
 import io.github.airajena.nirnay.messaging.Message.BankFact.Kind;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,7 +23,7 @@ class BankClientTest {
     private static final Duration TIMEOUT = Duration.ofMillis(300);
 
     private final FakeBank bank = new FakeBank();
-    private final BankClient client = new BankClient(settings(bank.url()));
+    private final BankClient client = new BankClient(settings(bank.url()), new SimpleMeterRegistry());
 
     @AfterEach
     void close() {
@@ -121,7 +122,7 @@ class BankClientTest {
         URI nobody = bank.url();
         bank.close();
 
-        Answer answer = new BankClient(settings(nobody)).pay(task());
+        Answer answer = new BankClient(settings(nobody), new SimpleMeterRegistry()).pay(task());
 
         assertThat(answer.isUsable()).isFalse();
         assertThat(answer.reached()).isFalse();

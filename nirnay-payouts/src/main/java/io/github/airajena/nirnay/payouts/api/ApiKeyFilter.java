@@ -14,13 +14,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Lets nothing through without a valid key, except the health check. Paths that do not exist need one too, so a new
- * endpoint cannot be open by accident.
+ * Lets nothing through without a valid key. Paths that do not exist need one too, so a new endpoint cannot be open by
+ * accident. Health and metrics are on another port.
  */
 @Component
 final class ApiKeyFilter extends OncePerRequestFilter {
 
-    private static final String HEALTH = "/actuator/health";
+    /** Our requests are a few hundred bytes. */
+    private static final int LONGEST_BODY = 16 * 1024;
+
     private static final String BEARER = "Bearer ";
 
     private final ApiKeys keys;
@@ -32,13 +34,16 @@ final class ApiKeyFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getRequestURI().equals(HEALTH);
-    }
-
-    @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        // The server reads no more than the length that was announced. Without one there would be no limit.
+        if (request.getContentLengthLong() > LONGEST_BODY || request.getHeader(HttpHeaders.TRANSFER_ENCODING) != null) {
+            refuse(
+                    response,
+                    ErrorCode.INVALID_REQUEST,
+                    "A request needs a Content-Length of at most " + LONGEST_BODY + " bytes.");
+            return;
+        }
         Optional<Caller> caller;
         try {
             caller = authenticate(request);

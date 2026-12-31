@@ -1,7 +1,10 @@
 package io.github.airajena.nirnay.messaging;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import org.apache.kafka.common.TopicPartition;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -24,6 +27,7 @@ import org.springframework.util.backoff.ExponentialBackOff;
 @EnableScheduling
 public class MessagingConfiguration {
 
+    private static final Logger LOG = LoggerFactory.getLogger(MessagingConfiguration.class);
     private static final int PARTITIONS = 6;
 
     @Bean
@@ -43,6 +47,11 @@ public class MessagingConfiguration {
     }
 
     @Bean
+    MessagingMetrics messagingMetrics(Outbox outbox, JdbcClient jdbc, MeterRegistry registry, Clock clock) {
+        return new MessagingMetrics(outbox, jdbc, registry, clock);
+    }
+
+    @Bean
     NewTopics topics() {
         return new NewTopics(
                 TopicBuilder.name(Topics.BANK_COMMANDS).partitions(PARTITIONS).build(),
@@ -58,12 +67,18 @@ public class MessagingConfiguration {
      * fail for ever, so it goes to the dead topic with its reason and does not block the messages behind it.
      */
     @Bean
-    CommonErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafka) {
+    CommonErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafka, MessagingMetrics metrics) {
         var recoverer = new DeadLetterPublishingRecoverer(
                 kafka, (message, _) -> new TopicPartition(Topics.dead(message.topic()), -1));
         ExponentialBackOff pause = new ExponentialBackOff(200, 2);
         pause.setMaxInterval(5_000);
-        DefaultErrorHandler handler = new DefaultErrorHandler(recoverer, pause);
+        DefaultErrorHandler handler = new DefaultErrorHandler(
+                (message, reason) -> {
+                    LOG.error("a message goes to {}", Topics.dead(message.topic()), reason);
+                    recoverer.accept(message, reason);
+                    metrics.dead(message.topic()).increment();
+                },
+                pause);
         handler.defaultFalse(false);
         handler.addRetryableExceptions(
                 DataAccessResourceFailureException.class,

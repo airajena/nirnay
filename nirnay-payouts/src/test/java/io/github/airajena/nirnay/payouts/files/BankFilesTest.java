@@ -3,6 +3,7 @@ package io.github.airajena.nirnay.payouts.files;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.awaitility.Awaitility.await;
 
 import com.sun.net.httpserver.HttpServer;
 import io.github.airajena.nirnay.core.Account;
@@ -25,6 +26,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -32,8 +34,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -51,6 +56,9 @@ class BankFilesTest extends ServiceTest {
 
     /** What the bank offers: path of a file to its text. */
     private static final Map<String, String> OFFERED = new ConcurrentHashMap<>();
+
+    /** Files whose download gets stuck until the test lets go. */
+    private static final Map<String, CountDownLatch> HANGING = new ConcurrentHashMap<>();
 
     private static final HttpServer BANK_SERVER = startServer();
 
@@ -96,7 +104,12 @@ class BankFilesTest extends ServiceTest {
     private static HttpServer startServer() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+            server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
             server.createContext("/", exchange -> {
+                CountDownLatch hangs = HANGING.get(exchange.getRequestURI().getPath());
+                if (hangs != null) {
+                    waitFor(hangs);
+                }
                 boolean known = ("Bearer " + FILE_KEY)
                         .equals(exchange.getRequestHeaders().getFirst("Authorization"));
                 String text = OFFERED.get(exchange.getRequestURI().getPath());
@@ -110,6 +123,14 @@ class BankFilesTest extends ServiceTest {
             return server;
         } catch (IOException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    private static void waitFor(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -414,11 +435,11 @@ class BankFilesTest extends ServiceTest {
         // Never asked for, because today is not over.
         offer(today, "FEE|DEBIT|1");
 
-        fetcher.fetchAll();
+        fetchAll();
         assertThat(loadedDays()).containsExactly(today.minusDays(3), today.minusDays(1));
 
         offer(today.minusDays(2));
-        fetcher.fetchAll();
+        fetchAll();
         applier.applyRows();
         assertThat(loadedDays()).containsExactly(today.minusDays(3), today.minusDays(2), today.minusDays(1));
         assertThat(now(payout).status()).isEqualTo(Status.PAID);
@@ -434,10 +455,10 @@ class BankFilesTest extends ServiceTest {
         String whole = Files.readString(write(bank, yesterday, debit(payout, AMOUNT)));
         OFFERED.put("/" + bank + "/files/" + yesterday, whole.substring(0, whole.length() - 3));
 
-        fetcher.fetchAll();
+        fetchAll();
         assertThat(loadedDays()).isEmpty();
         OFFERED.put("/" + bank + "/files/" + yesterday, whole);
-        fetcher.fetchAll();
+        fetchAll();
 
         assertThat(loadedDays()).containsExactly(yesterday);
     }
@@ -459,6 +480,43 @@ class BankFilesTest extends ServiceTest {
                 .contains(file);
         assertThat(store.toFetch(yesterday, loadedAt.plusSeconds(60), loadedAt.plusSeconds(60)))
                 .doesNotContain(file);
+    }
+
+    /** Found by the game day: files were fetched one after the other. */
+    @Test
+    void aBankThatHangsDoesNotDelayTheFilesOfOthers() throws Exception {
+        String hanging = "HANGING_" + UUID.randomUUID();
+        addBank(hanging);
+        for (String one : List.of(bank, hanging)) {
+            StoredPayout payout = accepted(client.order("k-" + one, AMOUNT, one));
+            owner.sql("UPDATE attempt SET listed_from = listed_from - 1 WHERE payout_id = ?")
+                    .param(payout.id())
+                    .update();
+        }
+        LocalDate yesterday = LocalDate.now(ZoneId.of("Asia/Kolkata")).minusDays(1);
+        offer(yesterday);
+        CountDownLatch hangs = new CountDownLatch(1);
+        HANGING.put("/" + hanging + "/files/" + yesterday, hangs);
+
+        List<Future<?>> firstRound = fetcher.startFetching();
+        await().until(() -> loadedDays().equals(List.of(yesterday)));
+
+        // The next round leaves the busy bank alone.
+        for (Future<?> bankIsDone : fetcher.startFetching()) {
+            bankIsDone.get(10, TimeUnit.SECONDS);
+        }
+        assertThat(firstRound).anyMatch(round -> !round.isDone());
+
+        hangs.countDown();
+        for (Future<?> round : firstRound) {
+            round.get();
+        }
+    }
+
+    private void fetchAll() throws Exception {
+        for (Future<?> bankIsDone : fetcher.startFetching()) {
+            bankIsDone.get();
+        }
     }
 
     private StoredPayout newPayout(String key) {

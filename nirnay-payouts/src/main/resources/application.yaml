@@ -53,10 +53,19 @@ server:
   shutdown: graceful
 
 management:
+  # A port of its own, because clients must not see how much money is at risk.
+  server:
+    address: ${NIRNAY_ADDRESS:127.0.0.1}
+    port: ${NIRNAY_MANAGEMENT_PORT:9080}
+  metrics:
+    distribution:
+      percentiles-histogram:
+        "[http.server.requests]": true
+        "[nirnay.bank.call]": true
   endpoints:
     web:
       exposure:
-        include: health
+        include: health, prometheus
       discovery:
         enabled: false
 

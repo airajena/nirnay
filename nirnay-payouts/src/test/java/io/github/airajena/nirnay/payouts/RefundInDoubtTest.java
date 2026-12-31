@@ -60,6 +60,9 @@ class RefundInDoubtTest extends ServiceTest {
     @Autowired
     private Evaluator evaluator;
 
+    @Autowired
+    private PayoutMetrics metrics;
+
     /** Every test has a bank of its own, because the limit belongs to the bank. */
     private final String bank = "BANK_" + UUID.randomUUID();
 
@@ -177,7 +180,7 @@ class RefundInDoubtTest extends ServiceTest {
                         .single();
             }
         };
-        Evaluator wrong = new Evaluator(store, evidence, careless, banks, cases, timers, outbox, rules);
+        Evaluator wrong = new Evaluator(store, evidence, careless, banks, cases, timers, outbox, rules, metrics);
 
         for (int i = 0; i < 20 && openRisk(bank).compareTo(AMOUNT) <= 0; i++) {
             setRiskLimit(bank, AMOUNT);

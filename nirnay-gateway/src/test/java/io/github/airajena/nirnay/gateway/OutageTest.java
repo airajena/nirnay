@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.airajena.nirnay.messaging.Message.BankFact;
 import io.github.airajena.nirnay.messaging.Message.BankFact.Kind;
 import io.github.airajena.nirnay.messaging.Outbox;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -130,7 +131,7 @@ class OutageTest extends GatewayTest {
                 transaction,
                 tasks,
                 checks,
-                new BankClient(settings),
+                new BankClient(settings, new SimpleMeterRegistry()),
                 health(settings),
                 new CallLimit(jdbc, settings),
                 outbox,
@@ -141,7 +142,7 @@ class OutageTest extends GatewayTest {
         return new Checker(
                 transaction,
                 new CheckTaskStore(jdbc, settings),
-                new BankClient(settings),
+                new BankClient(settings, new SimpleMeterRegistry()),
                 health(settings),
                 new CallLimit(jdbc, settings),
                 settings,

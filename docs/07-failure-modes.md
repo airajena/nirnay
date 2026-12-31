@@ -32,6 +32,7 @@
 | F4 | Different file for the same day | Not loaded, alert. A person decides | M7 |
 | F5 | We crash while loading | The transaction is gone, the file is loaded again | M7 |
 | F6 | We crash while applying rows | `applied_at` is set in the same transaction as the fact, so the rest continues | M7 |
+| F7 | A bank hangs while we ask for its file | Each bank has its own round, so the files of others are not late | M11 |
 
 ## 3. Our services
 
@@ -57,6 +58,7 @@
 | I4 | A message cannot be read | Goes to the dead topic, alert, the rest continues | M4 |
 | I5 | Our clock is wrong by a few seconds | The "not found" margin covers it. Expiry is checked by the bank | M2 |
 | I6 | Copies die at any moment, connections break or stall | Every step can be repeated or is counted before it is taken | M10 |
+| I7 | PostgreSQL cannot be reached while a service starts | The service ends itself, and Docker starts it again | M10 |
 
 ## 5. What is not covered
 

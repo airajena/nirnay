@@ -14,6 +14,7 @@ dependencies {
     implementation(libs.spring.boot.jdbc)
     implementation(libs.spring.boot.webmvc)
     implementation(libs.flyway.postgresql)
+    runtimeOnly(libs.micrometer.prometheus)
     runtimeOnly(libs.postgresql)
 
     testImplementation(testFixtures(project(":nirnay-messaging")))

@@ -7,6 +7,7 @@ import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.messaging.testing.Infrastructure;
 import io.github.airajena.nirnay.payouts.FactKind;
 import io.github.airajena.nirnay.payouts.StoredFact;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -132,10 +133,23 @@ class PayoutApiTest extends ApiTest {
         assertProblem(post(operatorKey, "k1", body), 403, "FORBIDDEN");
     }
 
+    @Test
+    void refusesHugeRequests() {
+        assertProblem(post(clientKey, "k1", " ".repeat(20_000)), 400, "INVALID_REQUEST");
+        // Sent in pieces, without saying how long it will be.
+        var endless = HttpRequest.BodyPublishers.fromPublisher(json(body(client.account(), 400_000)));
+        assertProblem(
+                send(
+                        clientKey,
+                        request("/v1/payouts").header("Idempotency-Key", "k1").POST(endless)),
+                400,
+                "INVALID_REQUEST");
+    }
+
     /** A new endpoint must not be open by accident, so even unknown paths need a key. */
     @Test
-    void onlyTheHealthCheckIsOpen() throws Exception {
-        assertThat(raw(null, request("/actuator/health").GET()).statusCode()).isEqualTo(200);
+    void nothingIsOpen() {
+        assertThat(raw(null, request("/actuator/health").GET()).statusCode()).isEqualTo(401);
         assertThat(raw(null, request("/anything").GET()).statusCode()).isEqualTo(401);
         assertThat(raw(clientKey, request("/anything").GET()).statusCode()).isEqualTo(404);
     }

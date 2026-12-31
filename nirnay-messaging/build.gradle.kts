@@ -10,7 +10,12 @@ dependencies {
     api(platform(libs.spring.boot.bom))
     api(libs.spring.boot.jdbc)
     api(libs.spring.boot.kafka)
+    api(libs.micrometer.core)
     implementation(libs.jackson.databind)
+    constraints {
+        api(libs.lz4) { because("Kafka brings a version with known holes (GHSA-mcr4-qmvw-px4g)") }
+        api(libs.snappy) { because("Kafka brings a version with known holes (GHSA-gwq9-9ffj-mvrv)") }
+    }
 
     testFixturesCompileOnly(libs.jspecify)
     testFixturesApi(platform(libs.junit.bom))

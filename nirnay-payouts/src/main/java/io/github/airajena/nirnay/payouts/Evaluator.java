@@ -34,6 +34,7 @@ class Evaluator {
     private final TimerStore timers;
     private final Outbox outbox;
     private final PayoutRules rules;
+    private final PayoutMetrics metrics;
     private final Resolver resolver;
 
     Evaluator(
@@ -44,7 +45,8 @@ class Evaluator {
             CaseStore cases,
             TimerStore timers,
             Outbox outbox,
-            PayoutRules rules) {
+            PayoutRules rules,
+            PayoutMetrics metrics) {
         this.payouts = payouts;
         this.evidence = evidence;
         this.books = books;
@@ -53,6 +55,7 @@ class Evaluator {
         this.timers = timers;
         this.outbox = outbox;
         this.rules = rules;
+        this.metrics = metrics;
         this.resolver = new Resolver(rules.maxAttempts());
     }
 
@@ -67,6 +70,9 @@ class Evaluator {
         books.post(payout, books.booksOf(payout.id()), resolution.books(), now);
         cases.setReasons(payout, resolution.reviewReasons(), now);
         payouts.updateStatus(payout.id(), resolution.status(), resolution.provisional());
+        if (resolution.status() != payout.status()) {
+            metrics.statusChanged(payout.bankCode(), resolution.status());
+        }
     }
 
     /** Returns whether something changed, so that the payout has to be evaluated again. */

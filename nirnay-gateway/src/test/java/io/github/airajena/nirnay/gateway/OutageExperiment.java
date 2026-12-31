@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.airajena.nirnay.messaging.Message.BankFact;
 import io.github.airajena.nirnay.messaging.Message.BankFact.Kind;
 import io.github.airajena.nirnay.messaging.Outbox;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -248,7 +249,7 @@ class OutageExperiment extends GatewayTest {
         Clock clock = Clock.systemUTC();
         List<Lanes> copies = IntStream.range(0, count)
                 .mapToObj(_ -> {
-                    BankClient client = new BankClient(settings);
+                    BankClient client = new BankClient(settings, new SimpleMeterRegistry());
                     return new Lanes(
                             settings,
                             new Sender(transaction, tasks, checks, client, health, limit, outbox, clock),

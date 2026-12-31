@@ -87,6 +87,7 @@ public final class Infrastructure {
         // Tests that freeze the database have to wait this long.
         settings.add("spring.datasource.hikari.data-source-properties.socketTimeout", () -> "2");
         settings.add("spring.kafka.bootstrap-servers", () -> KAFKA_SERVERS);
+        settings.add("management.server.port", () -> "0");
         settings.add("spring.flyway.user", () -> OWNER_NAME);
         settings.add("spring.flyway.password", () -> PASSWORD);
     }

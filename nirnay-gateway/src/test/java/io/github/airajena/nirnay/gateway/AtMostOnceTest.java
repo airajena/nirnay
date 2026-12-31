@@ -6,6 +6,7 @@ import io.github.airajena.nirnay.gateway.CheckTaskStore.Check;
 import io.github.airajena.nirnay.messaging.Message.BankFact;
 import io.github.airajena.nirnay.messaging.Message.BankFact.Kind;
 import io.github.airajena.nirnay.messaging.Outbox;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -185,7 +186,7 @@ class AtMostOnceTest extends GatewayTest {
     }
 
     private void askForDays(CheckTaskStore store, Consumer<String> afterAnswer) {
-        BankClient client = new BankClient(settings) {
+        BankClient client = new BankClient(settings, new SimpleMeterRegistry()) {
             @Override
             Answer find(String bankCode, String reference) {
                 dieSometimes();
@@ -254,7 +255,7 @@ class AtMostOnceTest extends GatewayTest {
     }
 
     private Sender sender(Clock clock) {
-        BankClient client = new BankClient(settings) {
+        BankClient client = new BankClient(settings, new SimpleMeterRegistry()) {
             @Override
             Answer pay(SendTask task) {
                 dieSometimes();
