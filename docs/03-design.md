@@ -210,7 +210,7 @@ At the deadline, a refund is a bet that the payment did not happen. Each bank ha
 ```sql
 SELECT bank_code FROM bank_risk
  WHERE bank_code = :bank AND used_paise + :amount <= limit_paise
-   FOR UPDATE;
+   FOR NO KEY UPDATE;
 ```
 
 No row means no room, and a case opens instead. The row stays locked until the refund is booked, so a hundred refunds at the same moment cannot pass the limit together. The customer's account is locked just before, to keep the order of locks from §8.

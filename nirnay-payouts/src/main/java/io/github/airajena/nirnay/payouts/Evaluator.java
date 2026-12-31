@@ -66,13 +66,14 @@ class Evaluator {
             attempts = payouts.attemptsOf(payout.id());
             resolution = resolver.resolve(view(payout, attempts), rules.momentAt(now, payout.refundDeadline()));
         } while (carryOut(resolution.nextAction(), payout, attempts, now));
-        // Once and at the end, so that every transaction locks the account before the bank's risk.
-        books.post(payout, books.booksOf(payout.id()), resolution.books(), now);
         cases.setReasons(payout, resolution.reviewReasons(), now);
         payouts.updateStatus(payout.id(), resolution.status(), resolution.provisional());
         if (resolution.status() != payout.status()) {
             metrics.statusChanged(payout.bankCode(), resolution.status());
         }
+        // Once, so that every transaction locks the account before the bank's risk. And last, because all payouts of a
+        // customer share the account, and it stays locked until the commit.
+        books.post(payout, books.booksOf(payout.id()), resolution.books(), now);
     }
 
     /** Returns whether something changed, so that the payout has to be evaluated again. */

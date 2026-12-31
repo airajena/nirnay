@@ -16,6 +16,8 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.random.RandomGenerator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +49,9 @@ class RefundInDoubtTest extends ServiceTest {
 
     @Autowired
     private CaseStore cases;
+
+    @Autowired
+    private BookStore books;
 
     @Autowired
     private Outbox outbox;
@@ -168,6 +173,51 @@ class RefundInDoubtTest extends ServiceTest {
         assertThat(openRisk(bank)).isEqualTo(Money.ofPaise(3 * AMOUNT.paise()));
     }
 
+    /** Many refunds come at once after an outage. Customers who pay meanwhile have nothing to do with them. */
+    @Test
+    void aRefundDoesNotHoldUpNewPayouts() {
+        setRiskLimit(bank, AMOUNT);
+        StoredPayout inDoubt = newPayout("k1");
+        Client somebodyElse = newClient(AMOUNT);
+
+        StoredPayout other = transaction.execute(_ -> {
+            assertThat(books.hasRoomForRefund(inDoubt)).isTrue();
+            return CompletableFuture.supplyAsync(() -> accepted(somebodyElse.order("k2", AMOUNT, bank)))
+                    .orTimeout(5, TimeUnit.SECONDS)
+                    .join();
+        });
+
+        assertThat(other).isNotNull();
+    }
+
+    /** Otherwise every waiting request of a busy account makes the ones before it slower. */
+    @Test
+    void aNewPayoutLocksItsAccountOnlyToTakeTheMoney() {
+        StoredPayout earlier = newPayout("k1");
+        StoredPayout next = new StoredPayout(
+                UUID.randomUUID(),
+                earlier.clientId(),
+                "k2",
+                earlier.requestHash(),
+                earlier.accountId(),
+                earlier.bankCode(),
+                earlier.amount(),
+                earlier.beneficiaryToken(),
+                earlier.status(),
+                earlier.provisional(),
+                earlier.refundDeadline(),
+                earlier.createdAt());
+
+        transaction.executeWithoutResult(_ -> {
+            assertThat(store.insertIfNew(next)).isTrue();
+            assertThat(owner.sql("SELECT id FROM account WHERE id = ? FOR UPDATE NOWAIT")
+                            .param(next.accountId())
+                            .query(UUID.class)
+                            .single())
+                    .isEqualTo(next.accountId());
+        });
+    }
+
     /** The planted mistake "look at the limit without a lock". Without it, the test above would prove nothing. */
     @Test
     void withoutTheLockTheLimitIsPassed() throws InterruptedException {
@@ -182,12 +232,15 @@ class RefundInDoubtTest extends ServiceTest {
         };
         Evaluator wrong = new Evaluator(store, evidence, careless, banks, cases, timers, outbox, rules, metrics);
 
-        for (int i = 0; i < 20 && openRisk(bank).compareTo(AMOUNT) <= 0; i++) {
-            setRiskLimit(bank, AMOUNT);
+        Money limit = Money.ZERO;
+        for (int i = 0; i < 20 && openRisk(bank).compareTo(limit) <= 0; i++) {
+            // Room for exactly one more in every round.
+            limit = openRisk(bank).plus(AMOUNT);
+            setRiskLimit(bank, limit);
             refundAtOnce(wrong, 30);
         }
 
-        assertThat(openRisk(bank)).isGreaterThan(AMOUNT);
+        assertThat(openRisk(bank)).isGreaterThan(limit);
     }
 
     /** FR-41, with facts that arrive in any order and at the same time as refunds. */

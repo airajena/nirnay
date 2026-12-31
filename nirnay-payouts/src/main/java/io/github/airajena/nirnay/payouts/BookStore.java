@@ -69,14 +69,15 @@ class BookStore {
      * pass the limit together.
      */
     boolean hasRoomForRefund(StoredPayout payout) {
-        jdbc.sql("SELECT id FROM account WHERE id = :id FOR UPDATE")
+        // NO KEY: new payouts refer to these rows, and they do not have to wait.
+        jdbc.sql("SELECT id FROM account WHERE id = :id FOR NO KEY UPDATE")
                 .param("id", payout.accountId())
                 .query(UUID.class)
                 .single();
         return jdbc.sql("""
                         SELECT bank_code FROM bank_risk
                          WHERE bank_code = :bank AND used_paise + :amount <= limit_paise
-                           FOR UPDATE
+                           FOR NO KEY UPDATE
                         """)
                 .param("bank", payout.bankCode())
                 .param("amount", payout.amount().paise())

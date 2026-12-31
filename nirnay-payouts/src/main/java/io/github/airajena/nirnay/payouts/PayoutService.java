@@ -110,9 +110,9 @@ public class PayoutService {
                 now.plus(rules.refundDeadline()),
                 now);
         if (payouts.insertIfNew(payout)) {
+            timers.planRefundDeadline(payout.id(), payout.refundDeadline());
             // Our own new row is locked until we commit.
             evaluator.evaluate(payout, now);
-            timers.planRefundDeadline(payout.id(), payout.refundDeadline());
             return new Outcome.Accepted(payouts.find(payout.id()).orElseThrow());
         }
         StoredPayout earlier = payouts.findByKey(order.clientId(), order.idempotencyKey());
