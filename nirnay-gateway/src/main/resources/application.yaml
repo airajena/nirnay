@@ -6,7 +6,8 @@ spring:
     banner-mode: "off"
   threads:
     virtual:
-      enabled: true
+      # With few processors, they can block each other for ever while classes are loaded (ADR-015).
+      enabled: false
   datasource:
     url: ${NIRNAY_DB_URL:jdbc:postgresql://127.0.0.1:5432/nirnay_gateway}
     username: ${NIRNAY_DB_USER:nirnay_gateway}

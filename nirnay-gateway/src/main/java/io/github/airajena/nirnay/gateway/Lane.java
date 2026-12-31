@@ -2,6 +2,8 @@ package io.github.airajena.nirnay.gateway;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
@@ -25,6 +27,7 @@ final class Lane<T> {
     private final Supplier<Optional<T>> claim;
     private final Consumer<T> work;
     private final Thread loop;
+    private final ExecutorService calls;
     private volatile boolean stopping;
 
     /**
@@ -37,7 +40,10 @@ final class Lane<T> {
         this.free = new Semaphore(size);
         this.claim = claim;
         this.work = work;
-        this.loop = Thread.ofVirtual().name(name).unstarted(this::run);
+        // Platform threads, because virtual ones can block each other for ever (ADR-015). The size limits their number.
+        this.calls = Executors.newCachedThreadPool(
+                Thread.ofPlatform().name(name + "-call-", 0).daemon().factory());
+        this.loop = Thread.ofPlatform().name(name).daemon().unstarted(this::run);
     }
 
     void start() {
@@ -51,6 +57,7 @@ final class Lane<T> {
         if (!free.tryAcquire(size, patience.toMillis(), TimeUnit.MILLISECONDS)) {
             LOG.warn("{}: stopped with open calls. Their results will be found by status checks or files", name);
         }
+        calls.shutdown();
     }
 
     private void run() {
@@ -81,7 +88,7 @@ final class Lane<T> {
             Thread.sleep(PAUSE);
             return;
         }
-        Thread.ofVirtual().name(name + "-call").start(() -> {
+        calls.execute(() -> {
             try {
                 work.accept(task.get());
             } catch (RuntimeException e) {

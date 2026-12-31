@@ -36,7 +36,8 @@ class FileFetcher implements AutoCloseable {
     private final PayoutRules rules;
     private final FileMetrics metrics;
     private final Clock clock;
-    private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService threads = Executors.newCachedThreadPool(
+            Thread.ofPlatform().name("bank-files-", 0).daemon().factory());
     private final Set<String> busy = ConcurrentHashMap.newKeySet();
 
     FileFetcher(

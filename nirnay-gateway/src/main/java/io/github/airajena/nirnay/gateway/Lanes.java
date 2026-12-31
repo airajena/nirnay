@@ -35,7 +35,7 @@ class Lanes implements SmartLifecycle {
     @Override
     public synchronized void stop() {
         Duration patience = settings.callTimeout().plusSeconds(1);
-        try (var stoppers = Executors.newVirtualThreadPerTaskExecutor()) {
+        try (var stoppers = Executors.newCachedThreadPool()) {
             for (Lane<?> lane : lanes) {
                 stoppers.execute(() -> {
                     try {

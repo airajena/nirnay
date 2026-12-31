@@ -18,5 +18,6 @@ One short file per decision that would be hard to change or surprising to a read
 | [012](ADR-012-money-as-paise.md) | Money is whole paise | Accepted |
 | [013](ADR-013-plain-sql.md) | Plain SQL, no object mapper | Accepted |
 | [014](ADR-014-simulation-first.md) | Test the idea in a deterministic simulation before building services | Accepted |
+| [015](ADR-015-platform-threads.md) | Platform threads for everything, because virtual ones can freeze a service | Accepted |
 
 **Changing a decision:** write a new record that supersedes the old one, and change only the status line of the old one.

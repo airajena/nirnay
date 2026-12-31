@@ -94,7 +94,8 @@ class BankClient {
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
     private final Map<String, CloseableHttpClient> clients = new HashMap<>();
-    private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService calls = Executors.newCachedThreadPool(
+            Thread.ofPlatform().name("bank-call-", 0).daemon().factory());
 
     BankClient(GatewaySettings settings, MeterRegistry metrics) {
         this.settings = settings;
