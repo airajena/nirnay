@@ -2,6 +2,7 @@ package io.github.airajena.nirnay.payouts;
 
 import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.core.Status;
+import io.github.airajena.nirnay.messaging.Ids;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
@@ -48,6 +49,7 @@ public class PayoutService {
     private final BookStore books;
     private final BankStore banks;
     private final Evaluator evaluator;
+    private final TimerStore timers;
     private final PayoutRules rules;
     private final Clock clock;
 
@@ -57,6 +59,7 @@ public class PayoutService {
             BookStore books,
             BankStore banks,
             Evaluator evaluator,
+            TimerStore timers,
             PayoutRules rules,
             Clock clock) {
         this.transaction = transaction;
@@ -64,6 +67,7 @@ public class PayoutService {
         this.books = books;
         this.banks = banks;
         this.evaluator = evaluator;
+        this.timers = timers;
         this.rules = rules;
         this.clock = clock;
     }
@@ -107,6 +111,7 @@ public class PayoutService {
         if (payouts.insertIfNew(payout)) {
             // Our own new row is locked until we commit.
             evaluator.evaluate(payout, now);
+            timers.planRefundDeadline(payout.id(), payout.refundDeadline());
             return new Outcome.Accepted(payouts.find(payout.id()).orElseThrow());
         }
         StoredPayout earlier = payouts.findByKey(order.clientId(), order.idempotencyKey());

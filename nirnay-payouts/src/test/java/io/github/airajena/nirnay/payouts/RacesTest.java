@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.airajena.nirnay.core.Account;
 import io.github.airajena.nirnay.core.Fact.RowId;
 import io.github.airajena.nirnay.core.Money;
+import io.github.airajena.nirnay.messaging.Outbox;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,6 +33,9 @@ class RacesTest extends ServiceTest {
 
     @Autowired
     private Evaluator evaluator;
+
+    @Autowired
+    private Outbox outbox;
 
     @RepeatedTest(20)
     void equalRequestsAtOnceCreateOnePayout() throws InterruptedException {
@@ -77,7 +81,8 @@ class RacesTest extends ServiceTest {
                 return find(id).orElseThrow();
             }
         };
-        FactService careless = new FactService(transaction, withoutLock, evidence, evaluator, Clock.systemUTC());
+        FactService careless =
+                new FactService(transaction, withoutLock, evidence, evaluator, outbox, Clock.systemUTC());
 
         int wrong = 0;
         for (int i = 0; i < 50 && wrong == 0; i++) {

@@ -149,6 +149,7 @@ CREATE TABLE timer (
   done_at   TIMESTAMPTZ
 );
 CREATE INDEX timer_due ON timer (due_at) WHERE done_at IS NULL;
+CREATE UNIQUE INDEX timer_open_once ON timer (payout_id, kind) WHERE done_at IS NULL;
 
 CREATE TABLE unmatched_message (
   id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

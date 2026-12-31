@@ -26,6 +26,18 @@ spring:
     password: ${NIRNAY_DB_OWNER_PASSWORD:}
     placeholders:
       app_user: ${spring.datasource.username}
+  kafka:
+    bootstrap-servers: ${NIRNAY_KAFKA:127.0.0.1:9092}
+    consumer:
+      group-id: nirnay-payouts
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+      properties:
+        # The outbox tries again anyway, so give up quickly instead of holding a database connection.
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
   jackson:
     default-property-inclusion: non_null
     deserialization:
@@ -52,4 +64,5 @@ nirnay:
     refund-deadline: 30h
     # No new attempt later than this before the deadline: its outcome could not be known in time.
     last-attempt-before-deadline: 6h
+    pauses-after-not-sent: 1m, 5m
     bank-zone: Asia/Kolkata

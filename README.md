@@ -4,7 +4,7 @@
 
 Nirnay (Hindi for "verdict") decides what really happened to an unanswered bank payment, repairs the books when the evidence changes, and does not flood a bank that is already down.
 
-> **Status: early.** The rules, the simulation and the payout API work. The rest of the services is being built step by step. See the [plan](docs/13-implementation-plan.md).
+> **Status: early.** The rules, the simulation and the payout service with its messages and timers work. The rest of the services is being built step by step. See the [plan](docs/13-implementation-plan.md).
 
 ## The problem
 
@@ -35,7 +35,7 @@ The fault rates are invented and far worse than in reality, so only the comparis
 
 ## Try it
 
-You need Git, Docker for the tests on a real PostgreSQL, and any JDK from 17 on. Gradle downloads JDK 25 if it is missing.
+You need Git, Docker for the tests on a real PostgreSQL and Kafka, and any JDK from 17 on. Gradle downloads JDK 25 if it is missing.
 
 ```bash
 ./gradlew build                                                    # all checks and tests

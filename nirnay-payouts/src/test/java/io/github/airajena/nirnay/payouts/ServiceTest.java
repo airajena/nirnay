@@ -14,10 +14,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.kafka.KafkaContainer;
+import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * The whole service on a real PostgreSQL. All tests share one database, so each works with a client of its own.
+ * The whole service on a real PostgreSQL and a real Kafka. All tests share one database, so each works with a client of its own.
  *
  * <p>The service runs as a user with few rights, exactly as in production. {@link #owner} is the user of the migrations.
  */
@@ -33,11 +35,15 @@ public abstract class ServiceTest {
     // Removed by Testcontainers when the JVM ends.
     protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
 
+    protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.4.0")
+            // One small broker is enough, and Docker may have little memory.
+            .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx256m");
+
     /** Sees and changes everything. For preparing data and for looking at the result. */
     protected static final JdbcClient owner;
 
     static {
-        POSTGRES.start();
+        Startables.deepStart(POSTGRES, KAFKA).join();
         owner = JdbcClient.create(
                 new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
         owner.sql("CREATE ROLE " + APP_USER + " LOGIN PASSWORD '" + APP_PASSWORD + "'")
@@ -59,6 +65,7 @@ public abstract class ServiceTest {
         settings.add("spring.datasource.password", () -> APP_PASSWORD);
         // One test freezes the database and has to wait this long.
         settings.add("spring.datasource.hikari.data-source-properties.socketTimeout", () -> "2");
+        settings.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         settings.add("spring.flyway.user", POSTGRES::getUsername);
         settings.add("spring.flyway.password", POSTGRES::getPassword);
     }

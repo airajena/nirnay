@@ -7,6 +7,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -55,6 +56,14 @@ class EvidenceStore {
                 .param("payout", payoutId)
                 .query(EvidenceStore::fact)
                 .list();
+    }
+
+    /** When we learned that an attempt was never sent. Empty if it was, or if we do not know. */
+    Optional<Instant> notSentAt(UUID attemptId) {
+        return jdbc.sql("SELECT min(received_at) AS at FROM fact WHERE attempt_id = :attempt AND kind = 'NOT_SENT'")
+                .param("attempt", attemptId)
+                .query((row, _) -> Optional.ofNullable(timeOrNull(row, "at")))
+                .single();
     }
 
     /** Returns false if this decision was made already. */

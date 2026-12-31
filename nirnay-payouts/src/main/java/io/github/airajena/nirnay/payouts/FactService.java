@@ -1,6 +1,10 @@
 package io.github.airajena.nirnay.payouts;
 
+import io.github.airajena.nirnay.messaging.Message;
+import io.github.airajena.nirnay.messaging.Outbox;
+import io.github.airajena.nirnay.messaging.Topics;
 import java.time.Clock;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -12,6 +16,7 @@ public class FactService {
     private final PayoutStore payouts;
     private final EvidenceStore evidence;
     private final Evaluator evaluator;
+    private final Outbox outbox;
     private final Clock clock;
 
     FactService(
@@ -19,11 +24,13 @@ public class FactService {
             PayoutStore payouts,
             EvidenceStore evidence,
             Evaluator evaluator,
+            Outbox outbox,
             Clock clock) {
         this.transaction = transaction;
         this.payouts = payouts;
         this.evidence = evidence;
         this.evaluator = evaluator;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -33,9 +40,20 @@ public class FactService {
                 .orElseThrow(() -> new IllegalArgumentException("unknown attempt " + fact.attemptId()));
         transaction.executeWithoutResult(_ -> {
             StoredPayout payout = payouts.lock(attempt.payoutId());
+            boolean wasInDoubt = isInDoubt(attempt);
             if (evidence.insertIfNew(fact) && !fact.kind().isHistoryOnly()) {
-                evaluator.evaluate(payout, Times.now(clock));
+                Instant now = Times.now(clock);
+                evaluator.evaluate(payout, now);
+                if (wasInDoubt && !isInDoubt(attempt)) {
+                    outbox.add(Topics.BANK_COMMANDS, new Message.StopChecks(attempt.id()), now);
+                }
             }
         });
+    }
+
+    private boolean isInDoubt(StoredAttempt attempt) {
+        return Evaluator.view(attempt.id(), evidence.factsOf(attempt.payoutId()))
+                .verdict()
+                .isInDoubt();
     }
 }

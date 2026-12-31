@@ -7,6 +7,7 @@ plugins {
 
 dependencies {
     implementation(project(":nirnay-core"))
+    implementation(project(":nirnay-messaging"))
     implementation(platform(libs.spring.boot.bom))
     implementation(libs.spring.boot.actuator)
     implementation(libs.spring.boot.flyway)
@@ -15,10 +16,12 @@ dependencies {
     implementation(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
 
+    testImplementation(libs.awaitility)
     testImplementation(libs.jackson.yaml)
     testImplementation(libs.json.schema.validator)
     testImplementation(libs.postgresql)
     testImplementation(libs.spring.boot.test)
+    testImplementation(libs.testcontainers.kafka)
     testImplementation(libs.testcontainers.postgresql)
 }
 

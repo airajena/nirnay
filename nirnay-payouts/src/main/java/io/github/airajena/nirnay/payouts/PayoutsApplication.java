@@ -1,13 +1,16 @@
 package io.github.airajena.nirnay.payouts;
 
+import io.github.airajena.nirnay.messaging.MessagingConfiguration;
 import java.time.Clock;
 import java.util.TimeZone;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
 @SpringBootApplication
+@Import(MessagingConfiguration.class)
 @EnableConfigurationProperties(PayoutRules.class)
 public class PayoutsApplication {
 

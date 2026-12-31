@@ -7,6 +7,10 @@ import io.github.airajena.nirnay.core.NextAction;
 import io.github.airajena.nirnay.core.Payout;
 import io.github.airajena.nirnay.core.Resolution;
 import io.github.airajena.nirnay.core.Resolver;
+import io.github.airajena.nirnay.messaging.Ids;
+import io.github.airajena.nirnay.messaging.Message;
+import io.github.airajena.nirnay.messaging.Outbox;
+import io.github.airajena.nirnay.messaging.Topics;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,14 +30,25 @@ class Evaluator {
     private final EvidenceStore evidence;
     private final BookStore books;
     private final BankStore banks;
+    private final TimerStore timers;
+    private final Outbox outbox;
     private final PayoutRules rules;
     private final Resolver resolver;
 
-    Evaluator(PayoutStore payouts, EvidenceStore evidence, BookStore books, BankStore banks, PayoutRules rules) {
+    Evaluator(
+            PayoutStore payouts,
+            EvidenceStore evidence,
+            BookStore books,
+            BankStore banks,
+            TimerStore timers,
+            Outbox outbox,
+            PayoutRules rules) {
         this.payouts = payouts;
         this.evidence = evidence;
         this.books = books;
         this.banks = banks;
+        this.timers = timers;
+        this.outbox = outbox;
         this.rules = rules;
         this.resolver = new Resolver(rules.maxAttempts());
     }
@@ -52,14 +67,47 @@ class Evaluator {
     /** Returns whether something changed, so that the payout has to be evaluated again. */
     private boolean carryOut(NextAction action, StoredPayout payout, List<StoredAttempt> attempts, Instant now) {
         return switch (action) {
-            case CREATE_ATTEMPT -> {
-                payouts.insertAttempt(newAttempt(payout, attempts.size() + 1, now));
-                yield true;
-            }
+            case CREATE_ATTEMPT -> createAttempt(payout, attempts, now);
             case GIVE_BACK -> giveBack(payout, "no attempt was paid", now);
             // Refunds in doubt come with milestone M8. Until then the money stays held.
             case WAIT, REFUND_IN_DOUBT -> false;
         };
+    }
+
+    /** Stores the attempt and the command to send it in one transaction, so there is never one without the other. */
+    private boolean createAttempt(StoredPayout payout, List<StoredAttempt> earlier, Instant now) {
+        Instant notBefore = earliestNextAttempt(earlier);
+        if (now.isBefore(notBefore)) {
+            timers.planRetry(payout.id(), notBefore);
+            return false;
+        }
+        StoredAttempt attempt = newAttempt(payout, earlier.size() + 1, now);
+        payouts.insertAttempt(attempt);
+        outbox.add(
+                Topics.BANK_COMMANDS,
+                new Message.SendPayment(
+                        payout.id(),
+                        attempt.id(),
+                        attempt.number(),
+                        attempt.bankCode(),
+                        attempt.profileVersion(),
+                        attempt.bankReference(),
+                        payout.amount().paise(),
+                        payout.beneficiaryToken(),
+                        attempt.sendBefore(),
+                        payout.refundDeadline()),
+                now);
+        return true;
+    }
+
+    /** If nothing was sent, the bank is probably in trouble. So the next attempt has to wait a little. */
+    private Instant earliestNextAttempt(List<StoredAttempt> earlier) {
+        if (earlier.isEmpty()) {
+            return Instant.MIN;
+        }
+        return evidence.notSentAt(earlier.getLast().id())
+                .map(at -> at.plus(rules.pausesAfterNotSent().get(earlier.size() - 1)))
+                .orElse(Instant.MIN);
     }
 
     private boolean giveBack(StoredPayout payout, String rule, Instant now) {
