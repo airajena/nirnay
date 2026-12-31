@@ -33,13 +33,17 @@ nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
 spring-boot-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
 spring-boot-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-boot-kafka = { module = "org.springframework.boot:spring-boot-starter-kafka" }
 spring-boot-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
 spring-boot-test = { module = "org.springframework.boot:spring-boot-test" }
 spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 jackson-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }
+awaitility = { module = "org.awaitility:awaitility" }
+testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka", version.ref = "testcontainers" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
 
 # Gradle plugins, as libraries for build-logic

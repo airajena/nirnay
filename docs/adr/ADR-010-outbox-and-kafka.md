@@ -18,12 +18,13 @@ A service must change its database and tell the other service. A crash between t
 
 ## Decision
 
-Messages are rows, written in the same transaction as the change. A poller publishes them in order of ID and marks them. Receivers use unique keys, so a repeat has no effect. Kafka keeps the messages when the receiver is down.
+Messages are rows, written in the same transaction as the change. A poller publishes them in order of ID and marks them. Each copy of the service locks the messages it is sending, so the others take different ones. Receivers use unique keys, so a repeat has no effect. Kafka keeps the messages when the receiver is down.
 
 ## Consequences
 
 - Delivery is at least once, everywhere and by design. "Exactly once" is only ever said about effects.
 - IDs are given out before commit, so a smaller ID can become visible later. The poller asks for "not yet published", never for "ID greater than the last one".
+- A receiver repeats a message only while its database is away. Any other error would repeat for ever, so the message goes to the dead topic at once.
 - This load does not need Kafka. It buys independence and a place to look at messages.
 
 **We would reconsider if** the delay of the poller mattered.

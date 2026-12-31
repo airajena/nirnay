@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "nirnay"
 
-include("nirnay-core", "nirnay-payouts", "nirnay-sim")
+include("nirnay-core", "nirnay-messaging", "nirnay-payouts", "nirnay-sim")

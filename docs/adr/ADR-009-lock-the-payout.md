@@ -21,7 +21,7 @@ Every change to a payout starts by locking its row, under the default `READ COMM
 
 ## Consequences
 
-- Nothing slow may happen while the lock is held. No call to a bank or Kafka is made inside a transaction.
+- Nothing slow may happen while the lock is held. No call to a bank or Kafka is made meanwhile. Only the outbox publisher waits for Kafka inside a transaction, and it locks nothing but its own messages.
 - Many payouts of one account wait for the account row. That is correct: they compete for the same balance.
 
 **We would reconsider if** the load test showed waiting on accounts as the limit.

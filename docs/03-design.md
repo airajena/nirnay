@@ -26,6 +26,7 @@ flowchart LR
 | `nirnay-core` | Verdict, books, next action | Pure rules without a framework, so they can be tested completely |
 | `nirnay-payouts` | API, facts, books, files, timers, review cases | Verdict and books must change in one transaction, so they live together |
 | `nirnay-gateway` | Sends, checks, receives callbacks, protects the bank | Slow or broken banks fail here. Only this service can move money at a bank |
+| `nirnay-messaging` | Outbox, message formats, dead messages | Both services need exactly the same. It holds no payment rules |
 | `nirnay-bank` | Plays several banks, badly | Stands for an outside company and keeps the answer key |
 | `nirnay-sim` | Runs the rules against simulated banks in one thread | Finds rare histories quickly and repeats them exactly |
 
@@ -181,7 +182,9 @@ Every new fact and decision in `nirnay-payouts` takes the same path:
 5. Carry out the next action: insert a decision or an attempt, then repeat from step 3 until the action is to wait.
 6. Open or close the review case. Insert timers and outgoing messages. Commit.
 
-Locks are always taken in the order payout, account, bank risk, so two transactions cannot wait for each other. No call to a bank or to Kafka happens inside a transaction.
+Locks are always taken in the order payout, account, bank risk, so two transactions cannot wait for each other. No call to a bank or to Kafka happens while a payout is locked.
+
+Timers follow the same path. A worker takes the next due timer together with the lock on its payout, and skips payouts that are busy at the moment.
 
 Outgoing messages are rows in an **outbox**, written in the same transaction and published to Kafka afterwards. A message can therefore arrive twice, and unique keys make the second one harmless ([ADR-010](adr/ADR-010-outbox-and-kafka.md)).
 

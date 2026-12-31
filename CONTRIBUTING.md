@@ -26,7 +26,7 @@ feat(core): post the difference between target and current books
 | `docs` | Documents only |
 | `build`, `ci` | Build and automation |
 
-Scopes: `core`, `sim`, `payouts`, `gateway`, `bank`, `adr`, `deploy`. One commit does one thing, and the build is green after each. The body says why, if the title does not.
+Scopes: `core`, `sim`, `messaging`, `payouts`, `gateway`, `bank`, `adr`, `deploy`. One commit does one thing, and the build is green after each. The body says why, if the title does not.
 
 ## Code
 
