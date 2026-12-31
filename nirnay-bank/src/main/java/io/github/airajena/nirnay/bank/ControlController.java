@@ -27,6 +27,9 @@ class ControlController {
 
     record ModeChange(Bank.Mode mode) {}
 
+    /** @param callsPerSecond zero for no limit */
+    record CapacityChange(int callsPerSecond) {}
+
     /** @param amountPaise below zero if money comes back to us */
     record Movement(String reference, long amountPaise) {}
 
@@ -69,6 +72,15 @@ class ControlController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "mode is missing");
         }
         banks.bank(code).changeMode(change.mode());
+    }
+
+    @PutMapping("/banks/{code}/capacity")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changeCapacity(@PathVariable String code, @RequestBody CapacityChange change) {
+        if (change.callsPerSecond() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "a capacity cannot be negative");
+        }
+        banks.bank(code).changeCapacity(change.callsPerSecond() == 0 ? Bank.UNLIMITED : change.callsPerSecond());
     }
 
     /** The answer key: every rupee that really moved. */

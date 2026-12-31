@@ -42,7 +42,7 @@ class BankController {
     @PostMapping("/payments")
     ResponseEntity<Object> pay(@PathVariable String code, @RequestBody PaymentRequest request)
             throws InterruptedException {
-        Bank bank = reachable(code);
+        Bank bank = withRoom(code);
         if (request.reference() == null
                 || !REFERENCE.matcher(request.reference()).matches()
                 || request.amountPaise() <= 0
@@ -60,7 +60,7 @@ class BankController {
 
     @GetMapping("/payments/{reference}")
     ResponseEntity<Object> find(@PathVariable String code, @PathVariable String reference) throws InterruptedException {
-        Bank bank = reachable(code);
+        Bank bank = withRoom(code);
         if (bank.nextCheckFails(reference)) {
             return trouble(bank, reference);
         }
@@ -73,6 +73,14 @@ class BankController {
     @GetMapping(value = "/files/{date}", produces = "text/plain;charset=UTF-8")
     ResponseEntity<String> file(@PathVariable String code, @PathVariable LocalDate date) throws InterruptedException {
         return ResponseEntity.of(reachable(code).file(date));
+    }
+
+    private Bank withRoom(String code) throws InterruptedException {
+        Bank bank = reachable(code);
+        if (!bank.hasRoom()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "too many calls");
+        }
+        return bank;
     }
 
     private Bank reachable(String code) throws InterruptedException {

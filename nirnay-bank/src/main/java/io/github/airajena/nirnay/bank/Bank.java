@@ -31,6 +31,8 @@ final class Bank {
     /** A request that travels longer than this gets no direct answer. Callers have given up by then. */
     private static final Duration LONGEST_DIRECT_TRAVEL = Duration.ofSeconds(3);
 
+    static final int UNLIMITED = Integer.MAX_VALUE;
+
     private static final Duration CUT_OFF_FOR = Duration.ofHours(2);
 
     private final String code;
@@ -42,6 +44,9 @@ final class Bank {
     private final Map<String, Integer> checks = new HashMap<>();
     private Faults faults = Faults.UNRELIABLE;
     private volatile Mode mode = Mode.NORMAL;
+    private int callsPerSecond = UNLIMITED;
+    private long currentSecond;
+    private int callsInCurrentSecond;
 
     Bank(String code, BankType type, long seed, BankClock clock, BiConsumer<String, Answer> callback) {
         this.code = code;
@@ -136,6 +141,21 @@ final class Bank {
     synchronized void changeFaults(Faults faults) {
         this.faults = faults;
         rules.changeFaults(faults);
+    }
+
+    /** Whether a call that arrives now can be handled. A bank that is back after an outage is often still weak. */
+    synchronized boolean hasRoom() {
+        long second = System.nanoTime() / 1_000_000_000;
+        if (second != currentSecond) {
+            currentSecond = second;
+            callsInCurrentSecond = 0;
+        }
+        return ++callsInCurrentSecond <= callsPerSecond;
+    }
+
+    /** Payments and status checks together, in real time and not in the time of the bank. */
+    synchronized void changeCapacity(int callsPerSecond) {
+        this.callsPerSecond = callsPerSecond;
     }
 
     Mode mode() {

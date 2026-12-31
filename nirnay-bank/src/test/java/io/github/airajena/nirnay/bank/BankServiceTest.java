@@ -101,6 +101,7 @@ class BankServiceTest {
         for (String bank : List.of("BANK_A", "BANK_B", "BANK_C", "BANK_D")) {
             change(bank, node -> node);
             control("PUT", "/banks/" + bank + "/mode", "{\"mode\": \"NORMAL\"}");
+            control("PUT", "/banks/" + bank + "/capacity", "{\"callsPerSecond\": 0}");
         }
     }
 
@@ -226,6 +227,20 @@ class BankServiceTest {
                         "500",
                         "200{\"reference\":\"\",\"stat",
                         "504");
+    }
+
+    /** A bank that is back after an outage, but still weak. */
+    @Test
+    void aBankWithLittleRoomRefusesTheRest() {
+        control("PUT", "/banks/BANK_A/capacity", "{\"callsPerSecond\": 3}");
+
+        long refused = IntStream.range(0, 20)
+                .mapToObj(_ -> check("BANK_A").statusCode())
+                .filter(code -> code == 503)
+                .count();
+
+        // Twenty calls take less than three seconds, so at most nine to twelve of them find room.
+        assertThat(refused).isBetween(8L, 17L);
     }
 
     @Test

@@ -61,6 +61,7 @@ It exists only in the simulator, has no password, and listens on localhost only.
 | `GET /control/banks/{code}` | Shows the type, the mode and all rates of one bank |
 | `PUT /control/banks/{code}/faults` | Sets the rates of §3 and §4 |
 | `PUT /control/banks/{code}/mode` | `NORMAL`, `DOWN` (every call fails) or `HANGING` (every call stays silent) |
+| `PUT /control/banks/{code}/capacity` | `callsPerSecond`: how many payments and checks it can handle. The rest gets an error. `0` means no limit |
 | `GET /control/banks/{code}/movements` | Returns the answer key |
 | `POST /control/banks/{code}/files/{date}/rows` | Adds a row to a file, such as a fee. A file that was already read changes too |
 
