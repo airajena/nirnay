@@ -89,7 +89,7 @@ Numbers here are **targets**, chosen before measuring. Results are published in 
 | NFR-8 | The core has at least 95% line coverage, and at least 90% of planted code changes are caught by its tests. | Coverage and mutation test | M1 |
 | NFR-9 | Compiler warnings, formatting errors and possible null errors fail the build. | Build | M0 |
 | NFR-10 | No secret is in the repository. No account number, key or token is in a log. | Secret scan, log test | M0, M11 |
-| NFR-11 | One command starts the system, and one command runs all tests. | CI on Linux, macOS, Windows | M10 |
+| NFR-11 | One command starts the system, and one command runs all tests. | CI on Linux. The parts without containers also on macOS and Windows | M10 |
 | NFR-12 | Every alert has been fired by breaking the system on purpose. | Game day | M11 |
 
 ## 4. Limits and timings

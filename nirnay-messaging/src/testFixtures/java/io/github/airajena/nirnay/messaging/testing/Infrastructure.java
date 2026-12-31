@@ -4,6 +4,8 @@ import static java.util.Objects.requireNonNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.zaxxer.hikari.HikariDataSource;
+import java.net.InetSocketAddress;
+import java.net.URI;
 import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,9 +28,10 @@ public final class Infrastructure {
     private static final @Nullable String OWN_POSTGRES = System.getenv("NIRNAY_TEST_POSTGRES");
     private static final @Nullable String OWN_KAFKA = System.getenv("NIRNAY_TEST_KAFKA");
 
-    private static final String OWNER_NAME = "test";
-    private static final String APP_USER = "nirnay_app";
-    private static final String PASSWORD = "only-for-tests";
+    public static final String OWNER_NAME = "test";
+    public static final String APP_USER = "nirnay_app";
+    /** Of both users. */
+    public static final String PASSWORD = "only-for-tests";
 
     // Empty with own servers. Even creating the objects would look for Docker.
     private static final @Nullable PostgreSQLContainer POSTGRES;
@@ -49,7 +52,7 @@ public final class Infrastructure {
         if (OWN_POSTGRES != null && OWN_KAFKA != null) {
             POSTGRES = null;
             KAFKA = null;
-            DATABASE_URL = createDatabase(OWN_POSTGRES);
+            DATABASE_URL = newDatabaseOn(OWN_POSTGRES);
             KAFKA_SERVERS = OWN_KAFKA;
         } else {
             var postgres = new PostgreSQLContainer("postgres:17")
@@ -93,7 +96,23 @@ public final class Infrastructure {
         return DATABASE;
     }
 
-    static String kafkaServers() {
+    /** Where PostgreSQL listens, for tests that put something in between. */
+    public static InetSocketAddress postgres() {
+        URI url = URI.create(DATABASE_URL.substring("jdbc:".length()));
+        return new InetSocketAddress(url.getHost(), url.getPort());
+    }
+
+    /** Creates one more empty database on the same server. */
+    public static void createDatabase(String name) {
+        OWNER.sql("CREATE DATABASE " + name).update();
+    }
+
+    /** Also closes the connections of others. */
+    public static void dropDatabase(String name) {
+        OWNER.sql("DROP DATABASE " + name + " WITH (FORCE)").update();
+    }
+
+    public static String kafkaServers() {
         return KAFKA_SERVERS;
     }
 
@@ -118,7 +137,7 @@ public final class Infrastructure {
     }
 
     /** Every run gets an empty database. The server itself is thrown away later. */
-    private static String createDatabase(String server) {
+    private static String newDatabaseOn(String server) {
         String name = "nirnay_" + System.currentTimeMillis();
         JdbcClient admin = JdbcClient.create(
                 new DriverManagerDataSource("jdbc:postgresql://" + server + "/postgres", OWNER_NAME, PASSWORD));

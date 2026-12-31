@@ -26,7 +26,7 @@
 | M7 | Bank files | ✅ |
 | M8 | Refunds in doubt and review cases | ✅ |
 | M9 | Outages and the shared limit | ✅ |
-| M10 | Whole system under random kills | |
+| M10 | Whole system under random kills | In work: 200 runs |
 | M11 | Operations and security | |
 | M12 | Measurements and version 1.0 | |
 
@@ -94,7 +94,7 @@ Bank state, probes, call windows. Experiments E3 on the real stack, and E4.
 
 ### M10. Whole system under random kills
 
-Docker Compose, Toxiproxy, random kills, two copies of everything, the remaining planted mistakes.
+One command that starts everything in Docker. Random kills and network faults with two copies of each service ([test plan §7](08-test-plan.md#7-the-whole-system-under-random-kills-m10)), and a planted mistake that they must find.
 
 **Done when** 200 runs end with books equal to the bank's record (NFR-3).
 

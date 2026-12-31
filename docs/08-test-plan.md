@@ -12,7 +12,7 @@
 | Database | Do the SQL, constraints and locks work? | Testcontainers | Every build |
 | Races | Do two copies fight correctly? | Testcontainers, many threads | Every build |
 | Contract | Does the service match its API description? | OpenAPI file | Every build |
-| Full stack | Does it survive kills and network faults? | Containers, Toxiproxy | 10 runs in CI, 200 on demand |
+| Full stack | Does it survive kills and network faults? | Real processes, own network links (§7) | 10 runs in CI, 200 on demand |
 
 ## 2. Independence
 
@@ -54,6 +54,7 @@ A test suite that never fails proves nothing. Each known mistake can be switched
 | Read the risk limit first, then add to it | G6 | M2 |
 | Ask until there is an answer, or before 90 seconds have passed | G5 | M2 |
 | Count a status check after making it | G5 | M9 |
+| Send again after a crash, on the real stack | FR-20 | M10 |
 | Skip the payout lock | G2 | M3 |
 
 Mistakes in the rules are planted through a test-only strategy, never through a switch in production code. In addition, a mutation test changes the compiled core automatically and counts how many changes the tests notice (NFR-8).
@@ -71,6 +72,27 @@ Mistakes in the rules are planted through a test-only strategy, never through a 
 
 Races are started together from a barrier and repeated many times. A test never waits a fixed time for something to happen; it waits for a condition with an upper limit.
 
-## 7. What each build enforces
+## 7. The whole system under random kills (M10)
+
+`nirnay-system` starts the real services as separate programs: two copies of `nirnay-payouts`, two of `nirnay-gateway`, and the simulated banks. One run:
+
+1. Twelve customers request 60 payouts at four kinds of banks. Each repeats a request until there is an answer, and one in five asks again afterwards. Some cannot afford all their orders.
+2. Meanwhile, every 0.3 to 1.5 seconds, something breaks: a copy is killed without warning, both copies of a service are killed, all connections of one network link are cut, or the link stalls for up to three seconds. The links lie between the services and the database, the bank, the callbacks and the clients.
+3. The days of the banks are ended by hand, some while things still break. Then the chaos stops, the files are applied, and an operator closes every case through the API.
+4. The checker compares the ledger with the banks' own record: G1, G2, G3, G6, G7, at most one payment and three checks per attempt, one payout per order, and every balance.
+
+Hours become seconds. The banks live 7200 times faster, and our own waiting times are shortened by settings. So the first check after 90 seconds is not checked here, but in the simulation and in the tests of the gateway.
+
+- **Processes instead of containers.** A kill is the same for both, and a run needs 30 seconds and less than 1.5 GB of memory.
+- **Our own network links instead of Toxiproxy.** They are 150 lines that cut, stall and spread connections, and they need no container either. Kafka is not behind such a link, because clients connect to the address that Kafka tells them. Kafka's own outages are tested in M4.
+- **The same seed gives a similar run, not the same one**, because real services have their own timing. The logs of every run stay in `nirnay-system/build/system-logs`.
+
+```bash
+./gradlew :nirnay-system:systemTest -Pruns=200 -Pseed=1
+```
+
+**What it found:** the HTTP client of the JDK repeats a `GET` on its own when a connection breaks, and that cannot be turned off. One attempt was checked four times, and the extra call was in no limit. The gateway now uses a client that never repeats a call.
+
+## 8. What each build enforces
 
 Formatting, compiler warnings as errors, Error Prone, null checks, architecture rules of the core, all tests above in their build size, core coverage and mutation score, and a secret scan. CI runs on Linux; the core and the simulation also run on Windows and macOS.

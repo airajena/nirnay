@@ -20,6 +20,7 @@
 | B12 | Down for hours | Sending and checking stop, one probe, slow return of both | M9 |
 | B13 | Broken or half answer | Treated as no answer | M6 |
 | B14 | Forged callback | Signature check, `401`, counter | M6 |
+| B15 | Breaks the connection instead of answering | Treated as no answer. The HTTP client must not repeat the call on its own | M10 |
 
 ## 2. The bank's file
 
@@ -44,7 +45,7 @@
 | S6 | Two messages for one payout at once | The payout row lock puts them in a row | M3 |
 | S7 | Two timers fire for one payout | Same lock, and `SKIP LOCKED` on timers | M4 |
 | S8 | A hundred refunds at once | The row of the limit is locked from the check until the refund is booked | M8 |
-| S9 | A copy runs an old version during an update | Messages and tables change in steps that both versions understand | M10 |
+| S9 | A copy runs an old version during an update | Messages ignore unknown fields. Tables change in steps that both versions understand | M4 for messages. Tables: a rule for every change, not a test |
 
 ## 4. Infrastructure
 
@@ -55,6 +56,7 @@
 | I3 | Kafka delivers twice | Unique keys | M4 |
 | I4 | A message cannot be read | Goes to the dead topic, alert, the rest continues | M4 |
 | I5 | Our clock is wrong by a few seconds | The "not found" margin covers it. Expiry is checked by the bank | M2 |
+| I6 | Copies die at any moment, connections break or stall | Every step can be repeated or is counted before it is taken | M10 |
 
 ## 5. What is not covered
 

@@ -1,0 +1,110 @@
+package io.github.airajena.nirnay.system;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+/** One running copy of a service, as a program of its own. It can be killed at any moment and started again. */
+final class Copy implements AutoCloseable {
+
+    /** Small, because five of these run at the same time, and quick to start. */
+    private static final List<String> JVM = List.of(
+            Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            "-Xmx160m",
+            "-XX:+UseSerialGC",
+            "-XX:TieredStopAtLevel=1",
+            "-Duser.timezone=UTC",
+            "-jar");
+
+    private final String name;
+    private final int port;
+    private final HttpClient http;
+    private final ProcessBuilder program;
+    private final Thread emergencyStop = new Thread(this::stop);
+    private @Nullable Process process;
+
+    /**
+     * @param service the name of the module without its prefix
+     * @param settings environment variables, as in production
+     * @param options settings that only a test changes, such as shorter times
+     */
+    Copy(
+            String service,
+            String name,
+            int port,
+            Map<String, String> settings,
+            List<String> options,
+            Path logs,
+            HttpClient http) {
+        this.name = name;
+        this.port = port;
+        this.http = http;
+        List<String> command = new ArrayList<>(JVM);
+        command.add(System.getProperty("nirnay.jar." + service));
+        command.addAll(options);
+        program = new ProcessBuilder(command)
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(
+                        logs.resolve(name + ".log").toFile()));
+        program.environment().putAll(settings);
+        Runtime.getRuntime().addShutdownHook(emergencyStop);
+    }
+
+    synchronized void start() {
+        try {
+            process = program.start();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Without any chance to finish something, like a power cut. */
+    void kill() {
+        stop();
+    }
+
+    private synchronized void stop() {
+        if (process != null) {
+            process.destroyForcibly().onExit().join();
+            process = null;
+        }
+    }
+
+    /** Whether it answers, and reaches its database. */
+    boolean isHealthy() {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health"))
+                    .timeout(Duration.ofSeconds(2))
+                    .build();
+            return http.send(request, BodyHandlers.discarding()).statusCode() == 200;
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    int port() {
+        return port;
+    }
+
+    @Override
+    public String toString() {
+        return name;
+    }
+
+    @Override
+    public void close() {
+        stop();
+        Runtime.getRuntime().removeShutdownHook(emergencyStop);
+    }
+}
