@@ -96,13 +96,14 @@ CREATE TABLE decision (
 CREATE UNIQUE INDEX decision_given_back_once ON decision (payout_id) WHERE kind = 'GIVEN_BACK';
 
 CREATE TABLE bank_file (
-  bank_code     TEXT NOT NULL,
+  bank_code     TEXT NOT NULL REFERENCES bank_risk,
   file_date     DATE NOT NULL,
   sha256        BYTEA NOT NULL,
   row_count     INT NOT NULL,
   debits_paise  BIGINT NOT NULL,
   credits_paise BIGINT NOT NULL,
   loaded_at     TIMESTAMPTZ NOT NULL,
+  checked_at    TIMESTAMPTZ NOT NULL,          -- last look whether the bank still offers the same file
   PRIMARY KEY (bank_code, file_date)
 );
 
@@ -114,7 +115,7 @@ CREATE TABLE bank_file_row (
   direction      TEXT NOT NULL CHECK (direction IN ('DEBIT', 'CREDIT')),
   amount_paise   BIGINT NOT NULL CHECK (amount_paise > 0),
   bank_time      TIMESTAMPTZ NOT NULL,
-  applied_at     TIMESTAMPTZ,
+  applied_at     TIMESTAMPTZ,                  -- set together with what follows from the row
   PRIMARY KEY (bank_code, file_date, row_number),
   FOREIGN KEY (bank_code, file_date) REFERENCES bank_file
 );
@@ -286,7 +287,7 @@ No row back means "wait for the next second". Old windows are deleted every hour
 | One open case per payout | Unique index on `review_case` |
 | Never more than three checks | `CHECK` on `check_task` |
 
-The application's database user has no `UPDATE` or `DELETE` right on `fact`, `decision`, `ledger_entry` and `bank_profile`. A separate user runs the migrations.
+The application's database user has no `UPDATE` or `DELETE` right on `fact`, `decision`, `ledger_entry` and `bank_profile`. Of a loaded file it can only change when it was checked, and of a row when it was applied. A separate user runs the migrations.
 
 ## 4. No single balance row
 

@@ -235,6 +235,8 @@ A wrong "absent" leads straight to a double payment. Three rules protect it ([AD
 
 A timer looks for absent attempts with one query over the raw rows. It does not depend on who applied the last row, so no race can lose it, and a row that is loaded but not yet applied still counts as present.
 
+Each row is applied in its own transaction. If one fails, the rows behind it still go through, and the failed one is tried again.
+
 | The file says | Nirnay does |
 |---|---|
 | Our reference, another amount | Books the amount in the file. The difference is risk |

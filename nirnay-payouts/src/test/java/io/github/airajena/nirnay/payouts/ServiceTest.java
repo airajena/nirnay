@@ -25,6 +25,7 @@ public abstract class ServiceTest {
 
     protected static final Money AMOUNT = Money.ofPaise(400_000);
     protected static final String BANK = "BANK_C";
+    protected static final String FILE_KEY = "file-key-for-tests-0123456789abcdefghi";
 
     /** Sees and changes everything. For preparing data and for looking at the result. */
     protected static final JdbcClient owner = Infrastructure.OWNER;
@@ -40,18 +41,26 @@ public abstract class ServiceTest {
     @DynamicPropertySource
     static void connect(DynamicPropertyRegistry settings) {
         Infrastructure.connect(settings);
+        settings.add("nirnay.files.key", () -> FILE_KEY);
+        // The tests of files start every step themselves.
+        settings.add("nirnay.files.fetch-every", () -> "1h");
+        settings.add("nirnay.files.apply-every", () -> "1h");
     }
 
     /** A client with one account. */
     protected record Client(String name, UUID account) {
 
-        Order order(String key, Money amount) {
-            return new Order(name, key, account, amount, BANK, "ben_1");
+        public Order order(String key, Money amount) {
+            return order(key, amount, BANK);
+        }
+
+        public Order order(String key, Money amount, String bank) {
+            return new Order(name, key, account, amount, bank, "ben_1");
         }
     }
 
     protected static Client newClient(Money balance) {
-        addBank();
+        addBank(BANK);
         Client client = new Client("client-" + NUMBER.incrementAndGet(), UUID.randomUUID());
         owner.sql("INSERT INTO account (id, client_id, available_paise) VALUES (:id, :client, :balance)")
                 .param("id", client.account())
@@ -62,14 +71,14 @@ public abstract class ServiceTest {
     }
 
     /** A bank like type C of the simulation: it honours expiry. */
-    private static void addBank() {
+    protected static void addBank(String bank) {
         owner.sql("INSERT INTO bank_risk (bank_code, limit_paise) VALUES (:bank, 0) ON CONFLICT DO NOTHING")
-                .param("bank", BANK)
+                .param("bank", bank)
                 .update();
         owner.sql("""
                 INSERT INTO bank_profile VALUES (:bank, 1, TRUE, '1 min', '1 min', '6 h')
                 ON CONFLICT DO NOTHING
-                """).param("bank", BANK).update();
+                """).param("bank", bank).update();
     }
 
     protected StoredPayout accepted(Order order) {

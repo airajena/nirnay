@@ -88,6 +88,8 @@ T|3|401500|400000
 
 A file is rejected as a whole if: the header does not match what we asked for, row numbers have gaps or repeats, a field is broken, an amount is not positive, the trailer is missing, or the trailer does not match. Nothing is loaded from a rejected file.
 
+`nirnay-payouts` asks every minute for the files it is missing: every bank, every day since its first attempt, up to yesterday. The file of today is never asked for, because it cannot be complete. A `404`, a broken download and a rejected file all mean that it asks again a minute later. A loaded file is compared with the offered one every six hours for two days, to notice when a bank replaces it.
+
 A `DEBIT` with our reference becomes `SETTLED`. A `CREDIT` becomes `RETURNED`.
 
 ## 4. Callbacks

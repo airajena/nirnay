@@ -4,7 +4,7 @@
 
 Nirnay (Hindi for "verdict") decides what really happened to an unanswered bank payment, repairs the books when the evidence changes, and does not flood a bank that is already down.
 
-> **Status: early.** The rules, the simulation, the payout service, the gateway and the bank simulator work. The rest of the services is being built step by step. See the [plan](docs/13-implementation-plan.md).
+> **Status: early.** The rules, the simulation, the payout service with bank files, the gateway and the bank simulator work. The rest is being built step by step. See the [plan](docs/13-implementation-plan.md).
 
 ## The problem
 

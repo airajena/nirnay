@@ -23,7 +23,7 @@
 | M4 | Messages and timers | ✅ |
 | M5 | Bank simulator service | ✅ |
 | M6 | Gateway | ✅ |
-| M7 | Bank files | |
+| M7 | Bank files | ✅ |
 | M8 | Refunds in doubt and review cases | |
 | M9 | Outages and the shared limit | |
 | M10 | Whole system under random kills | |
@@ -80,7 +80,7 @@ Claim, send, status checks, callbacks, a pool per bank.
 
 Reader, loading, applying rows, absent attempts, unexplained rows.
 
-**Done when** every failure in [07 §2](07-failure-modes.md#2-the-banks-file) has a test.
+**Done when** every failure in [07 §2](07-failure-modes.md#2-the-banks-file) has a test. Cases for unexplained rows come with all other cases in M8.
 
 ### M8. Refunds in doubt and review cases
 

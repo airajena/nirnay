@@ -13,7 +13,7 @@
 | B5 | "Declined", then paid | The file wins. The loss is risk, a case opens | M1, M2 |
 | B6 | "Paid", then in no file | Case `NO_FILE_WILL_SETTLE_IT` | M1, M2 |
 | B7 | Wrong amount | The books take the bank's amount. The difference is risk | M1, M2 |
-| B8 | Debit without a known reference | `UNEXPLAINED`, a case opens | M7 |
+| B8 | Debit without a known reference | `UNEXPLAINED`, a case opens | M7, case M8 |
 | B9 | Money returned after days | `RETURNED`, money given back | M1, M2 |
 | B10 | Forgets references, so a repeat would pay twice | We never repeat a reference | M2, M6 |
 | B11 | Very slow | Own worker pool per bank, call timeout | M6 |

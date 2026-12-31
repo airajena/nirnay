@@ -28,6 +28,10 @@ class DatabaseRightsTest extends ServiceTest {
                 "UPDATE payout SET amount_paise = 1",
                 "UPDATE bank_risk SET limit_paise = 999999999",
                 "UPDATE bank_profile SET honours_expiry = TRUE",
+                "UPDATE bank_file_row SET amount_paise = 1",
+                "DELETE FROM bank_file_row",
+                "UPDATE bank_file SET sha256 = '\\x00'",
+                "DELETE FROM bank_file",
                 "INSERT INTO api_key VALUES ('\\x00', 'me', 'OPERATOR')",
                 "CREATE TABLE mine (id INT)"
             })

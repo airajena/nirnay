@@ -61,7 +61,7 @@ G1 has a condition on purpose. No system can prevent a double payment if the ban
 |---|---|---|---|
 | FR-30 | A file is loaded completely or not at all. A wrong row count or total rejects it. | Must | M7 |
 | FR-31 | An attempt counts as absent only when every file that could list it is loaded and none does. | Must | M7 |
-| FR-32 | A row without a known reference is posted as unexplained and opens a case. | Must | M7 |
+| FR-32 | A row without a known reference is posted as unexplained and opens a case. | Must | M7, case M8 |
 | FR-33 | The same file twice changes nothing. Another file for the same day is not loaded and raises an alert. | Must | M7 |
 
 ### Refunds and review

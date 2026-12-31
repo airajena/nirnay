@@ -21,6 +21,8 @@ spring:
         connectTimeout: 3
         # Every statement is short. If the database freezes, a request must not hang with it.
         socketTimeout: 10
+        # Rows of bank files come in thousands.
+        reWriteBatchedInserts: true
   flyway:
     user: ${NIRNAY_DB_OWNER:nirnay_owner}
     password: ${NIRNAY_DB_OWNER_PASSWORD:}
@@ -66,3 +68,13 @@ nirnay:
     last-attempt-before-deadline: 6h
     pauses-after-not-sent: 1m, 5m
     bank-zone: Asia/Kolkata
+  files:
+    bank-url: ${NIRNAY_BANK_URL:http://127.0.0.1:8082/banks}
+    # This key can only read files.
+    key: ${NIRNAY_BANK_FILE_KEY:}
+    fetch-every: 1m
+    apply-every: 10s
+    newest-age-days: 1
+    check-again-every: 6h
+    check-again-for: 2d
+    longest-file: 536870912
