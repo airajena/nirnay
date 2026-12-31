@@ -34,6 +34,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Kill the real services at random, twenty times
+        # Named, so that a failure before the pipe counts.
+        shell: bash
         env:
           HUNDREDS: ${{ inputs.hundreds }}
           PART: ${{ matrix.part }}
