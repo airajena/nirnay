@@ -1,0 +1,139 @@
+# The whole system with simulated banks. Start it with: ./gradlew start
+# Only the API is published, and only on this computer.
+name: nirnay
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 300m
+
+x-connections: &connections
+  NIRNAY_ADDRESS: 0.0.0.0
+  NIRNAY_KAFKA: kafka:9092
+  NIRNAY_BANK_URL: http://bank:8082/banks
+  NIRNAY_DB_OWNER: nirnay_owner
+  NIRNAY_DB_OWNER_PASSWORD: ${NIRNAY_DB_OWNER_PASSWORD:?run ./gradlew start}
+
+x-callback-secrets: &callback-secrets
+  NIRNAY_CALLBACK_SECRET_A: ${NIRNAY_CALLBACK_SECRET_A:?run ./gradlew start}
+  NIRNAY_CALLBACK_SECRET_B: ${NIRNAY_CALLBACK_SECRET_B:?run ./gradlew start}
+  NIRNAY_CALLBACK_SECRET_C: ${NIRNAY_CALLBACK_SECRET_C:?run ./gradlew start}
+  NIRNAY_CALLBACK_SECRET_D: ${NIRNAY_CALLBACK_SECRET_D:?run ./gradlew start}
+
+services:
+  payouts:
+    <<: *service
+    build: { context: ., args: { SERVICE: payouts } }
+    environment:
+      <<: *connections
+      NIRNAY_DB_URL: jdbc:postgresql://postgres:5432/nirnay_payouts
+      NIRNAY_DB_USER: nirnay_payouts
+      NIRNAY_DB_PASSWORD: ${NIRNAY_PAYOUTS_DB_PASSWORD:?run ./gradlew start}
+      # Can only read files, not move money.
+      NIRNAY_BANK_FILE_KEY: ${NIRNAY_BANK_FILE_KEY:?run ./gradlew start}
+    # A range, so that a second copy finds a port, too: docker compose up --scale payouts=2
+    ports: ["127.0.0.1:8080-8081:8080"]
+    healthcheck: &health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    depends_on: &servers
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  gateway:
+    <<: *service
+    build: { context: ., args: { SERVICE: gateway } }
+    environment:
+      <<: [*connections, *callback-secrets]
+      NIRNAY_DB_URL: jdbc:postgresql://postgres:5432/nirnay_gateway
+      NIRNAY_DB_USER: nirnay_gateway
+      NIRNAY_DB_PASSWORD: ${NIRNAY_GATEWAY_DB_PASSWORD:?run ./gradlew start}
+      NIRNAY_BANK_PAYMENT_KEY: ${NIRNAY_BANK_PAYMENT_KEY:?run ./gradlew start}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
+    depends_on: *servers
+
+  # Stands for the outside world. Its control interface has no password, so its port is not published.
+  bank:
+    <<: *service
+    build: { context: ., args: { SERVICE: bank } }
+    environment:
+      <<: *callback-secrets
+      NIRNAY_BANK_ADDRESS: 0.0.0.0
+      NIRNAY_BANK_SPEED: ${NIRNAY_BANK_SPEED:-1}
+      NIRNAY_CALLBACK_URL: http://gateway:8081/callbacks
+      NIRNAY_BANK_PAYMENT_KEY: ${NIRNAY_BANK_PAYMENT_KEY:?run ./gradlew start}
+      NIRNAY_BANK_FILE_KEY: ${NIRNAY_BANK_FILE_KEY:?run ./gradlew start}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8082/actuator/health"]
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nirnay_owner
+      POSTGRES_PASSWORD: ${NIRNAY_DB_OWNER_PASSWORD:?run ./gradlew start}
+      NIRNAY_PAYOUTS_DB_PASSWORD: ${NIRNAY_PAYOUTS_DB_PASSWORD:?run ./gradlew start}
+      NIRNAY_GATEWAY_DB_PASSWORD: ${NIRNAY_GATEWAY_DB_PASSWORD:?run ./gradlew start}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./deploy/create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
+    healthcheck:
+      # Over TCP: while the databases are being created, the server only listens on its socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nirnay_owner"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 300m
+
+  kafka:
+    image: apache/kafka:4.4.0
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx256m
+    volumes: ["kafka:/var/lib/kafka/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 9092"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 600m
+
+  # Adds banks, a customer and API keys, and ends. Only runs when it is asked for.
+  demo-data:
+    profiles: [demo]
+    image: postgres:17
+    environment:
+      PGPASSWORD: ${NIRNAY_DB_OWNER_PASSWORD:?run ./gradlew start}
+      CLIENT_KEY: ${NIRNAY_DEMO_CLIENT_KEY:?run ./gradlew start}
+      OPERATOR_KEY: ${NIRNAY_DEMO_OPERATOR_KEY:?run ./gradlew start}
+    volumes: ["./deploy/demo.sql:/demo.sql:ro"]
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        psql -h postgres -U nirnay_owner -d nirnay_payouts -q -v ON_ERROR_STOP=1
+        -v client_key="$$CLIENT_KEY" -v operator_key="$$OPERATOR_KEY" -f /demo.sql
+    depends_on:
+      payouts: { condition: service_healthy }
+
+volumes:
+  postgres:
+  kafka:

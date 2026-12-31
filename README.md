@@ -37,11 +37,29 @@ The fault rates are invented and far worse than in reality, so only the comparis
 
 You need Git, Docker for the tests on a real PostgreSQL and Kafka, and any JDK from 17 on. Gradle downloads JDK 25 if it is missing.
 
+Start everything with simulated banks. Docker needs about 3 GB of memory for this:
+
+```bash
+./gradlew start
+key=$(grep NIRNAY_DEMO_CLIENT_KEY .env | cut -d= -f2)
+
+curl -s http://127.0.0.1:8080/v1/payouts \
+  -H "Authorization: Bearer $key" -H "Idempotency-Key: order-1" -H "Content-Type: application/json" \
+  -d '{"accountId":"00000000-0000-0000-0000-000000000001","amountPaise":400000,"bankCode":"BANK_C","beneficiaryToken":"ben_1"}'
+
+curl -s http://127.0.0.1:8080/v1/payouts/<id>/explanation -H "Authorization: Bearer $key"
+```
+
+The simulated banks lose requests, answer late and forget to answer, so every payout has a different story. Stop with `docker compose down`.
+
+Tests and simulation:
+
 ```bash
 ./gradlew build                                                    # all checks and tests
 ./gradlew :nirnay-sim:simulate --args="--seed 42 --bank C"         # one run, event by event
 ./gradlew :nirnay-sim:simulate --args="--seeds 100000"             # the guarantees, 800,000 runs
 ./gradlew :nirnay-sim:compare                                      # the comparison
+./gradlew :nirnay-system:systemTest                                # the real services under random kills
 ```
 
 ## Documents

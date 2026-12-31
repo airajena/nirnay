@@ -52,6 +52,69 @@ jobs:
           path: "**/build/reports/"
           if-no-files-found: ignore
 
+  random-kills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Kill the real services at random, ten times
+        run: ./gradlew :nirnay-system:systemTest
+
+      - name: Upload the logs of the services
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: system-logs
+          path: nirnay-system/build/system-logs/
+
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Start everything with one command
+        run: ./gradlew start
+
+      - name: Request a payout and wait for its outcome
+        run: |
+          key=$(grep NIRNAY_DEMO_CLIENT_KEY .env | cut -d= -f2)
+          id=$(curl -sS --fail-with-body http://127.0.0.1:8080/v1/payouts \
+            -H "Authorization: Bearer $key" -H "Idempotency-Key: order-1" -H "Content-Type: application/json" \
+            -d '{"accountId":"00000000-0000-0000-0000-000000000001","amountPaise":400000,"bankCode":"BANK_C","beneficiaryToken":"ben_1"}' \
+            | jq -er .id)
+          for _ in $(seq 60); do
+            story=$(curl -sS --fail-with-body "http://127.0.0.1:8080/v1/payouts/$id/explanation" -H "Authorization: Bearer $key")
+            # The bank may stay silent for hours, but we must at least have tried to reach it.
+            if jq -e '.attempts[0].history | length > 0' <<< "$story"; then jq . <<< "$story"; exit 0; fi
+            sleep 2
+          done
+          echo "nothing happened: $story"
+          exit 1
+
+      - name: Show the logs
+        if: failure()
+        run: docker compose ps -a && docker compose logs --tail 100
+
   secret-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -29,7 +29,7 @@ The keys that move money at a bank, the callbacks we believe, customer balances,
 
 ## 4. Network
 
-In the provided setup, only the API port is published, and only on `127.0.0.1`. PostgreSQL, Kafka and the simulator's control interface stay inside the container network.
+In the provided setup ([compose.yaml](../compose.yaml)), only the API port is published, and only on `127.0.0.1`. The services run without root, without extra rights and with a read-only file system. `./gradlew start` writes random secrets to `.env`. PostgreSQL, Kafka and the simulator's control interface stay inside the container network.
 
 ## 5. Not done
 

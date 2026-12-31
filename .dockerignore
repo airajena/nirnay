@@ -1,0 +1,3 @@
+# Nothing gets into an image by accident, above all no secrets.
+*
+!nirnay-*/build/libs/*-SNAPSHOT.jar
