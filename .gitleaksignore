@@ -1,0 +1,4 @@
+# False alarms, by fingerprint. Each needs a reason.
+
+# The example idempotency key in the API description. It is not a secret.
+9486e22025eb4218709c32cc2d629242199d7a1d:docs/04-api.md:generic-api-key:29
