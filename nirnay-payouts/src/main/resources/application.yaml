@@ -1,0 +1,55 @@
+# Every secret comes from the environment (docs/12).
+spring:
+  application:
+    name: nirnay-payouts
+  main:
+    banner-mode: "off"
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${NIRNAY_DB_URL:jdbc:postgresql://127.0.0.1:5432/nirnay_payouts}
+    # This user cannot change or delete facts, decisions and entries.
+    username: ${NIRNAY_DB_USER:nirnay_payouts}
+    password: ${NIRNAY_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 20
+      # A request waits this long for a connection, then it is answered with 503.
+      connection-timeout: 3000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 3
+        # Every statement is short. If the database freezes, a request must not hang with it.
+        socketTimeout: 10
+  flyway:
+    user: ${NIRNAY_DB_OWNER:nirnay_owner}
+    password: ${NIRNAY_DB_OWNER_PASSWORD:}
+    placeholders:
+      app_user: ${spring.datasource.username}
+  jackson:
+    default-property-inclusion: non_null
+    deserialization:
+      # A misspelled field must not be ignored when money is involved.
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+
+server:
+  address: ${NIRNAY_ADDRESS:127.0.0.1}
+  port: ${NIRNAY_PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+
+nirnay:
+  payouts:
+    max-attempts: 3
+    refund-deadline: 30h
+    # No new attempt later than this before the deadline: its outcome could not be known in time.
+    last-attempt-before-deadline: 6h
+    bank-zone: Asia/Kolkata

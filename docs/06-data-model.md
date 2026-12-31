@@ -1,6 +1,6 @@
 # 06 · Data model
 
-> The tables of both services, and the rules that PostgreSQL enforces by itself. From milestone M3 on, the Flyway migrations are the source of truth, and this page explains them.
+> The tables of both services, and the rules that PostgreSQL enforces by itself. The [migrations](../nirnay-payouts/src/main/resources/db/migration) are the source of truth. This page explains them, and shows the tables as they will be in version 1.0. Tables arrive with the milestone that needs them.
 
 Money is always whole paise in a `BIGINT` ([ADR-012](adr/ADR-012-money-as-paise.md)). IDs are UUIDs of version 7, which grow with time and keep indexes compact.
 

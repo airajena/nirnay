@@ -5,6 +5,7 @@ errorprone = "2.54.0"
 errorpronePlugin = "5.2.0"
 jacoco = "0.8.16"
 jqwik = "1.10.2"
+jsonSchemaValidator = "3.0.9"
 jspecify = "1.0.1"
 junit = "6.1.3"
 nullaway = "0.14.4"
@@ -14,6 +15,8 @@ pitest = "1.31.1"
 pitestJunit = "1.2.3"
 pitestPlugin = "1.19.0"
 spotless = "8.12.0"
+springBoot = "4.2.1"
+testcontainers = "2.0.5"
 
 [libraries]
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
@@ -26,6 +29,19 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 
+# Versions without a number here come from Spring Boot
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "springBoot" }
+spring-boot-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+spring-boot-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-boot-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+spring-boot-test = { module = "org.springframework.boot:spring-boot-test" }
+spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+postgresql = { module = "org.postgresql:postgresql" }
+jackson-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" }
+json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
+
 # Gradle plugins, as libraries for build-logic
 plugin-errorprone = { module = "net.ltgt.errorprone:net.ltgt.errorprone.gradle.plugin", version.ref = "errorpronePlugin" }
 plugin-nullaway = { module = "net.ltgt.nullaway:net.ltgt.nullaway.gradle.plugin", version.ref = "nullawayPlugin" }
@@ -33,3 +49,4 @@ plugin-spotless = { module = "com.diffplug.spotless:com.diffplug.spotless.gradle
 
 [plugins]
 pitest = { id = "info.solidsoft.pitest", version.ref = "pitestPlugin" }
+spring-boot = { id = "org.springframework.boot", version.ref = "springBoot" }
