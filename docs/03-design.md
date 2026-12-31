@@ -64,11 +64,11 @@ Whether a "not found" is final is decided once, when it is stored, with the prof
 
 ## 4. The verdict
 
-**Net** is the sum of all `SETTLED` amounts minus all `RETURNED` amounts, never below zero. The first matching line wins:
+**Net** is the sum of all `SETTLED` amounts minus all `RETURNED` amounts. It can be below zero while a file lists a return but not yet its payment. The first matching line wins:
 
 | # | Condition | Ruling | Verdict |
 |---|---|---|---|
-| 1 | A file row exists, net is zero | `FILE_SHOWS_RETURN` | `RETURNED` |
+| 1 | A file row exists, net is zero or less | `FILE_SHOWS_RETURN` | `RETURNED` |
 | 2 | A file row exists, net is above zero | `FILE_SHOWS_PAYMENT` | `PAID` |
 | 3 | `CONFIRMED_NOT_PAID` | `BANK_CONFIRMED_NOT_PAID` | `NOT_PAID` |
 | 4 | `SUCCESS` and any proof of not paid | `EVIDENCE_CONFLICTS` | `CONFLICT` |
@@ -97,7 +97,7 @@ Positive is a debit, negative a credit.
 | Account | Should be |
 |---|---|
 | Customer | `A` unless `givenBack`; plus `recovered` |
-| Hold | `-A` if `moved = 0` and (not `givenBack` or an attempt is in doubt), else `0` |
+| Hold | `-A` if no attempt is `PAID` and (not `givenBack` or an attempt is in doubt), else `0` |
 | Bank | `-moved` |
 | Loss | `writtenOff` |
 | Risk | what makes the sum zero |
@@ -115,6 +115,7 @@ Positive is a debit, negative a credit.
 | Or written off | 0 | 0 | -4,000 | +4,000 | 0 |
 | Recovered, then returned by the bank | +4,000 | 0 | 0 | 0 | **-4,000** |
 | Bank paid ₹4,001 | +4,000 | 0 | -4,001 | 0 | **+1** |
+| Return listed, its payment not yet, money given back | 0 | 0 | +4,000 | 0 | **-4,000** |
 | Paid twice by a bank that broke its profile | +4,000 | 0 | -8,000 | 0 | **+4,000** |
 
 This table is a test in `nirnay-core`.
@@ -135,25 +136,23 @@ The same evaluation returns the next action. The clock stays outside: the caller
 
 | # | Situation | Action |
 |---|---|---|
-| 1 | Already given back, or money has moved | Wait |
+| 1 | Already given back, or an attempt is `PAID` | Wait |
 | 2 | Something in doubt, deadline passed | Refund in doubt |
 | 3 | Something in doubt | Wait |
-| 4 | A return is listed without its payment | Wait, and open a case |
-| 5 | An attempt was returned, refused, or confirmed as not paid | Give back |
-| 6 | No attempts left, or the retry window is closed | Give back |
-| 7 | Otherwise | New attempt |
+| 4 | An attempt was returned, refused, or confirmed as not paid | Give back |
+| 5 | No attempts left, or the retry window is closed | Give back |
+| 6 | Otherwise | New attempt |
 
-A payout without attempts reaches line 7, so the first attempt needs no special path. After `CONFIRMED_NOT_PAID` nothing is sent again: this bank has already contradicted itself on this payout.
+A payout without attempts reaches line 6, so the first attempt needs no special path. After `CONFIRMED_NOT_PAID` nothing is sent again: this bank has already contradicted itself on this payout.
 
 **Reasons for a review case:**
 
 | Reason | When |
 |---|---|
 | `NO_FILE_WILL_SETTLE_IT` | A conflict that includes `ABSENT` |
-| `RETURN_WITHOUT_PAYMENT` | Money came back for a payment that no file lists |
 | `MONEY_AT_RISK` | Nothing in doubt, risk above zero |
 | `MONEY_OWED` | Nothing in doubt, risk below zero |
-| `RISK_LIMIT_REACHED` | The deadline passed, but the limit had no room for a refund |
+| `DEADLINE_MISSED` | The deadline passed in doubt, and the limit had no room for a refund |
 
 Reasons are computed, not remembered. When a late file removes the reason, the case closes itself.
 
