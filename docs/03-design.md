@@ -178,9 +178,9 @@ Every new fact and decision in `nirnay-payouts` takes the same path:
 1. Lock the payout row with `SELECT … FOR UPDATE`. This comes first, so step 3 sees everything committed before ([ADR-009](adr/ADR-009-lock-the-payout.md)).
 2. Insert the fact or decision. If it already exists, stop.
 3. Read all facts and decisions, and evaluate them in `nirnay-core`.
-4. Post the difference. Update the customer balance, the status, and the bank's used risk.
-5. Carry out the next action: insert a decision or an attempt, then repeat from step 3 until the action is to wait.
-6. Open or close the review case. Insert timers and outgoing messages. Commit.
+4. Carry out the next action: insert a decision, or an attempt with its outgoing message, or a timer. Then repeat from step 3 until the action is to wait.
+5. Post the difference, once. Update the customer balance and the bank's used risk.
+6. Open, change or close the review case. Update the status. Commit.
 
 Locks are always taken in the order payout, account, bank risk, so two transactions cannot wait for each other. No call to a bank or to Kafka happens while a payout is locked.
 
@@ -208,11 +208,14 @@ A `READY` task past its expiry becomes `EXPIRED` and yields `NOT_SENT`. So does 
 At the deadline, a refund is a bet that the payment did not happen. Each bank has a limit for such bets ([ADR-006](adr/ADR-006-refund-in-doubt.md)):
 
 ```sql
-UPDATE bank_risk SET used_paise = used_paise + :amount
- WHERE bank_code = :bank AND used_paise + :amount <= limit_paise;
+SELECT bank_code FROM bank_risk
+ WHERE bank_code = :bank AND used_paise + :amount <= limit_paise
+   FOR UPDATE;
 ```
 
-No changed row means no room, and a case opens instead. A hundred refunds at the same moment cannot pass the limit together.
+No row means no room, and a case opens instead. The row stays locked until the refund is booked, so a hundred refunds at the same moment cannot pass the limit together. The customer's account is locked just before, to keep the order of locks from §8.
+
+A payout that found no room is not forgotten. Everything new we learn about it evaluates it again, and then the refund can still happen.
 
 `used_paise` is always the sum of all positive risk balances of the bank. Whenever a posting changes a payout's risk, the same transaction moves `used_paise` by the same difference:
 

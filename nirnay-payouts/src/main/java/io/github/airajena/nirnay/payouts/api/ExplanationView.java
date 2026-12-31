@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
  * Why a payout has its status, in words.
  *
  * @param books only for operators
+ * @param openCase only for operators
  */
 record ExplanationView(
         UUID id,
@@ -29,7 +30,10 @@ record ExplanationView(
         boolean provisional,
         List<AttemptView> attempts,
         List<DecisionView> decisions,
-        @Nullable BooksView books) {
+        @Nullable BooksView books,
+        @Nullable OpenCaseView openCase) {
+
+    record OpenCaseView(long id, List<String> reasons) {}
 
     record AttemptView(int number, Verdict verdict, Ruling ruling, String because, List<MessageView> history) {}
 
@@ -66,7 +70,13 @@ record ExplanationView(
                 explanation.decisions().stream()
                         .map(decision -> decision(decision, forOperator, zone))
                         .toList(),
-                forOperator ? BooksView.of(explanation.books()) : null);
+                forOperator ? BooksView.of(explanation.books()) : null,
+                forOperator
+                        ? explanation
+                                .openCase()
+                                .map(open -> new OpenCaseView(open.id(), open.reasons()))
+                                .orElse(null)
+                        : null);
     }
 
     private static AttemptView attempt(ExplainedAttempt explained, ZoneId zone) {

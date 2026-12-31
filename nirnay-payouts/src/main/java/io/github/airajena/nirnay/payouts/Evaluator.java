@@ -18,8 +18,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Steps 3 to 6 of the one transaction (design §8): read everything we know about a payout, let the rules judge it, post
- * the difference, and carry out the next action until there is nothing left to do.
+ * Steps 3 to 6 of the one transaction (design §8): read everything we know about a payout, let the rules judge it, and
+ * carry out the next action until there is nothing left to do. Then post the difference, and open or close its case.
  *
  * <p>The caller holds the lock on the payout.
  */
@@ -30,6 +30,7 @@ class Evaluator {
     private final EvidenceStore evidence;
     private final BookStore books;
     private final BankStore banks;
+    private final CaseStore cases;
     private final TimerStore timers;
     private final Outbox outbox;
     private final PayoutRules rules;
@@ -40,6 +41,7 @@ class Evaluator {
             EvidenceStore evidence,
             BookStore books,
             BankStore banks,
+            CaseStore cases,
             TimerStore timers,
             Outbox outbox,
             PayoutRules rules) {
@@ -47,6 +49,7 @@ class Evaluator {
         this.evidence = evidence;
         this.books = books;
         this.banks = banks;
+        this.cases = cases;
         this.timers = timers;
         this.outbox = outbox;
         this.rules = rules;
@@ -59,8 +62,10 @@ class Evaluator {
         do {
             attempts = payouts.attemptsOf(payout.id());
             resolution = resolver.resolve(view(payout, attempts), rules.momentAt(now, payout.refundDeadline()));
-            books.post(payout, books.booksOf(payout.id()), resolution.books(), now);
         } while (carryOut(resolution.nextAction(), payout, attempts, now));
+        // Once and at the end, so that every transaction locks the account before the bank's risk.
+        books.post(payout, books.booksOf(payout.id()), resolution.books(), now);
+        cases.setReasons(payout, resolution.reviewReasons(), now);
         payouts.updateStatus(payout.id(), resolution.status(), resolution.provisional());
     }
 
@@ -69,8 +74,10 @@ class Evaluator {
         return switch (action) {
             case CREATE_ATTEMPT -> createAttempt(payout, attempts, now);
             case GIVE_BACK -> giveBack(payout, "no attempt was paid", now);
-            // Refunds in doubt come with milestone M8. Until then the money stays held.
-            case WAIT, REFUND_IN_DOUBT -> false;
+            // Without room the money stays held and a case opens. Everything new we learn leads here again.
+            case REFUND_IN_DOUBT ->
+                books.hasRoomForRefund(payout) && giveBack(payout, "refund deadline, outcome unknown", now);
+            case WAIT -> false;
         };
     }
 

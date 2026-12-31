@@ -6,36 +6,21 @@ import io.github.airajena.nirnay.core.Fact.RowId;
 import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.messaging.testing.Infrastructure;
 import io.github.airajena.nirnay.payouts.FactKind;
-import io.github.airajena.nirnay.payouts.ServiceTest;
 import io.github.airajena.nirnay.payouts.StoredFact;
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
-/** The HTTP API as a client sees it. Every answer is also compared with {@code openapi.yaml}. */
-class PayoutApiTest extends ServiceTest {
+/** The HTTP API as a client sees it. */
+class PayoutApiTest extends ApiTest {
 
-    private static final Contract CONTRACT = new Contract();
-    private static final JsonMapper JSON = new JsonMapper();
     private static final Instant NOW = Instant.parse("2027-01-10T10:00:00Z");
-
-    private final HttpClient http = HttpClient.newHttpClient();
-
-    @LocalServerPort
-    private int port;
 
     private Client client;
     private String clientKey;
@@ -194,63 +179,13 @@ class PayoutApiTest extends ServiceTest {
         assertThat(post(clientKey, "k1", body).statusCode()).isEqualTo(202);
     }
 
-    private static String newKey(String owner, String role) {
-        String key = ApiKeys.newKey();
-        ServiceTest.owner
-                .sql("INSERT INTO api_key (key_sha256, owner, role) VALUES (?, ?, ?)")
-                .params(ApiKeys.hash(key), owner, role)
-                .update();
-        return key;
-    }
-
     private static String body(UUID account, long paise) {
         return """
                 {"accountId": "%s", "amountPaise": %d, "bankCode": "%s", "beneficiaryToken": "ben_9f31c2"}
                 """.formatted(account, paise, BANK);
     }
 
-    private static void assertProblem(HttpResponse<String> response, int status, String code) {
-        assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
-        assertThat(json(response).get("code").asString()).isEqualTo(code);
-    }
-
     private HttpResponse<String> post(String apiKey, String idempotencyKey, String body) {
-        return send(
-                apiKey,
-                request("/v1/payouts").header("Idempotency-Key", idempotencyKey).POST(json(body)));
-    }
-
-    private HttpResponse<String> get(String apiKey, String path) {
-        return send(apiKey, request(path).GET());
-    }
-
-    private HttpResponse<String> send(@Nullable String apiKey, HttpRequest.Builder request) {
-        HttpResponse<String> response = raw(apiKey, request);
-        CONTRACT.check(response.request().method(), response.uri().getPath(), response);
-        return response;
-    }
-
-    private HttpResponse<String> raw(@Nullable String apiKey, HttpRequest.Builder request) {
-        if (apiKey != null) {
-            request.header("Authorization", "Bearer " + apiKey);
-        }
-        try {
-            return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-        } catch (IOException | InterruptedException e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private HttpRequest.Builder request(String path) {
-        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                .header("Content-Type", "application/json");
-    }
-
-    private static HttpRequest.BodyPublisher json(String body) {
-        return HttpRequest.BodyPublishers.ofString(body);
-    }
-
-    private static JsonNode json(HttpResponse<String> response) {
-        return JSON.readTree(response.body());
+        return post(apiKey, "/v1/payouts", idempotencyKey, body);
     }
 }

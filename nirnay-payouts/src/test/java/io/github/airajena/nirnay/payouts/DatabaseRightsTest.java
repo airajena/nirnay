@@ -32,6 +32,9 @@ class DatabaseRightsTest extends ServiceTest {
                 "DELETE FROM bank_file_row",
                 "UPDATE bank_file SET sha256 = '\\x00'",
                 "DELETE FROM bank_file",
+                "UPDATE review_case SET opened_at = now()",
+                "DELETE FROM review_case",
+                "UPDATE case_resolution SET resolved_by = 'somebody else'",
                 "INSERT INTO api_key VALUES ('\\x00', 'me', 'OPERATOR')",
                 "CREATE TABLE mine (id INT)"
             })

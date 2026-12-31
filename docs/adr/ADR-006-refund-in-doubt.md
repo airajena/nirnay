@@ -16,7 +16,7 @@ At the deadline the outcome can still be unknown. Holding on breaks a promise to
 
 ## Decision
 
-Each bank has a limit. The used part is always the sum of all positive risk balances of that bank and moves in the same transaction as the books. Refunds take room with one conditional `UPDATE`. A limit of zero switches the feature off.
+Each bank has a limit. The used part is always the sum of all positive risk balances of that bank and moves in the same transaction as the books. A refund locks the row of the limit, checks for room and books in one transaction. A limit of zero switches the feature off.
 
 ## Consequences
 

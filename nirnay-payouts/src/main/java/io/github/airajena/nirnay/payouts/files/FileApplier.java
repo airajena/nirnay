@@ -3,6 +3,7 @@ package io.github.airajena.nirnay.payouts.files;
 import io.github.airajena.nirnay.messaging.Times;
 import io.github.airajena.nirnay.payouts.FactKind;
 import io.github.airajena.nirnay.payouts.FactService;
+import io.github.airajena.nirnay.payouts.ReviewService;
 import io.github.airajena.nirnay.payouts.StoredFact;
 import io.github.airajena.nirnay.payouts.files.BankFileStore.LoadedRow;
 import io.github.airajena.nirnay.payouts.files.BankFileStore.RowKey;
@@ -31,12 +32,19 @@ class FileApplier {
     private final TransactionTemplate transaction;
     private final BankFileStore store;
     private final FactService facts;
+    private final ReviewService reviews;
     private final Clock clock;
 
-    FileApplier(TransactionTemplate transaction, BankFileStore store, FactService facts, Clock clock) {
+    FileApplier(
+            TransactionTemplate transaction,
+            BankFileStore store,
+            FactService facts,
+            ReviewService reviews,
+            Clock clock) {
         this.transaction = transaction;
         this.store = store;
         this.facts = facts;
+        this.reviews = reviews;
         this.clock = clock;
     }
 
@@ -60,7 +68,11 @@ class FileApplier {
                                     attempt, kind, row.amount(), row.key().id(), now));
                             store.markProvenByFile(attempt, now);
                         },
-                        () -> store.postUnexplained(row, now));
+                        () -> reviews.takeUnexplainedRow(
+                                row.key().bankCode(),
+                                row.key().id(),
+                                row.debit() ? row.amount().negated() : row.amount(),
+                                now));
         store.markApplied(row.key(), now);
     }
 

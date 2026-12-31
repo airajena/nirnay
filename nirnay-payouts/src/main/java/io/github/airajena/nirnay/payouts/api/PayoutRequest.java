@@ -14,13 +14,9 @@ record PayoutRequest(
         @Nullable String beneficiaryToken) {
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-]{1,64}");
-    /** Printable ASCII, so that a key looks the same everywhere. */
-    private static final Pattern KEY = Pattern.compile("[\\x21-\\x7E]{1,100}");
 
     Order toOrder(String clientId, @Nullable String idempotencyKey) {
-        if (idempotencyKey == null || !KEY.matcher(idempotencyKey).matches()) {
-            throw ApiException.invalid("The header Idempotency-Key needs 1 to 100 visible characters.");
-        }
+        String key = IdempotencyKey.check(idempotencyKey);
         if (accountId == null) {
             throw ApiException.invalid("'accountId' is required.");
         }
@@ -29,7 +25,7 @@ record PayoutRequest(
         }
         return new Order(
                 clientId,
-                idempotencyKey,
+                key,
                 accountId,
                 Money.ofPaise(amountPaise),
                 name("bankCode", bankCode),

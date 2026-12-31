@@ -13,7 +13,7 @@
 | B5 | "Declined", then paid | The file wins. The loss is risk, a case opens | M1, M2 |
 | B6 | "Paid", then in no file | Case `NO_FILE_WILL_SETTLE_IT` | M1, M2 |
 | B7 | Wrong amount | The books take the bank's amount. The difference is risk | M1, M2 |
-| B8 | Debit without a known reference | `UNEXPLAINED`, a case opens | M7, case M8 |
+| B8 | Debit without a known reference | `UNEXPLAINED`, a case opens | M7, M8 |
 | B9 | Money returned after days | `RETURNED`, money given back | M1, M2 |
 | B10 | Forgets references, so a repeat would pay twice | We never repeat a reference | M2, M6 |
 | B11 | Very slow | Own worker pool per bank, call timeout | M6 |
@@ -43,7 +43,7 @@
 | S5 | Payouts dies in the middle of a transaction | PostgreSQL rolls it back, Kafka delivers again | M4 |
 | S6 | Two messages for one payout at once | The payout row lock puts them in a row | M3 |
 | S7 | Two timers fire for one payout | Same lock, and `SKIP LOCKED` on timers | M4 |
-| S8 | A hundred refunds at once | One `UPDATE` with the limit in its condition | M8 |
+| S8 | A hundred refunds at once | The row of the limit is locked from the check until the refund is booked | M8 |
 | S9 | A copy runs an old version during an update | Messages and tables change in steps that both versions understand | M10 |
 
 ## 4. Infrastructure

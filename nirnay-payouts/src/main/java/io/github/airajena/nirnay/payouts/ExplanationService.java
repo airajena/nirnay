@@ -16,7 +16,11 @@ public class ExplanationService {
 
     /** Everything that led to the status. */
     public record Explanation(
-            StoredPayout payout, List<ExplainedAttempt> attempts, List<StoredDecision> decisions, Books books) {}
+            StoredPayout payout,
+            List<ExplainedAttempt> attempts,
+            List<StoredDecision> decisions,
+            Books books,
+            Optional<ReviewCase> openCase) {}
 
     /**
      * One attempt and the rule that decided its verdict.
@@ -29,9 +33,14 @@ public class ExplanationService {
     private final PayoutStore payouts;
     private final EvidenceStore evidence;
     private final BookStore books;
+    private final CaseStore cases;
 
     ExplanationService(
-            PlatformTransactionManager transactions, PayoutStore payouts, EvidenceStore evidence, BookStore books) {
+            PlatformTransactionManager transactions,
+            PayoutStore payouts,
+            EvidenceStore evidence,
+            BookStore books,
+            CaseStore cases) {
         // All statements see the same moment. Otherwise a fact in between would make the answer contradict itself.
         this.snapshot = new TransactionTemplate(transactions);
         this.snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -39,6 +48,7 @@ public class ExplanationService {
         this.payouts = payouts;
         this.evidence = evidence;
         this.books = books;
+        this.cases = cases;
     }
 
     public Optional<Explanation> explain(UUID payoutId) {
@@ -50,7 +60,12 @@ public class ExplanationService {
         List<ExplainedAttempt> attempts = payouts.attemptsOf(payout.id()).stream()
                 .map(attempt -> explain(attempt, facts))
                 .toList();
-        return new Explanation(payout, attempts, evidence.decisionsOf(payout.id()), books.booksOf(payout.id()));
+        return new Explanation(
+                payout,
+                attempts,
+                evidence.decisionsOf(payout.id()),
+                books.booksOf(payout.id()),
+                cases.findOpen(payout.id()));
     }
 
     private static ExplainedAttempt explain(StoredAttempt attempt, List<StoredFact> facts) {

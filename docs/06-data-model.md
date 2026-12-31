@@ -175,6 +175,18 @@ CREATE TABLE review_case (
 CREATE UNIQUE INDEX review_case_open_payout ON review_case (payout_id) WHERE closed_at IS NULL;
 CREATE UNIQUE INDEX review_case_file_row ON review_case (bank_code, file_date, row_number);
 
+CREATE TABLE case_resolution (                 -- what people did, and their idempotency keys
+  case_id      BIGINT NOT NULL REFERENCES review_case,
+  request_key  TEXT NOT NULL,
+  request_hash BYTEA NOT NULL,
+  action       TEXT NOT NULL,
+  amount_paise BIGINT CHECK (amount_paise > 0),
+  note         TEXT,
+  resolved_by  TEXT NOT NULL,
+  resolved_at  TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (case_id, request_key)
+);
+
 CREATE TABLE api_key (
   key_sha256 BYTEA PRIMARY KEY,
   owner      TEXT NOT NULL,
@@ -287,7 +299,7 @@ No row back means "wait for the next second". Old windows are deleted every hour
 | One open case per payout | Unique index on `review_case` |
 | Never more than three checks | `CHECK` on `check_task` |
 
-The application's database user has no `UPDATE` or `DELETE` right on `fact`, `decision`, `ledger_entry` and `bank_profile`. Of a loaded file it can only change when it was checked, and of a row when it was applied. A separate user runs the migrations.
+The application's database user has no `UPDATE` or `DELETE` right on `fact`, `decision`, `ledger_entry`, `case_resolution` and `bank_profile`. Of a loaded file it can only change when it was checked, and of a row when it was applied. A separate user runs the migrations.
 
 ## 4. No single balance row
 

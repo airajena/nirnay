@@ -49,6 +49,12 @@ public record StoredFact(
         return new StoredFact(attemptId, kind, amount, Source.FILE, keyOf(row), null, null, null, receivedAt);
     }
 
+    /** What the bank told a person. */
+    static StoredFact confirmedNotPaid(UUID attemptId, String sourceKey, String person, Instant receivedAt) {
+        return new StoredFact(
+                attemptId, FactKind.CONFIRMED_NOT_PAID, null, Source.PERSON, sourceKey, null, null, person, receivedAt);
+    }
+
     /** What the rules get to see. Empty for history. */
     Optional<Fact> proof() {
         return switch (kind) {

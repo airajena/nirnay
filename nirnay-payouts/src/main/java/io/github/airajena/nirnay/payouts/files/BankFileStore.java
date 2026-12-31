@@ -2,7 +2,6 @@ package io.github.airajena.nirnay.payouts.files;
 
 import io.github.airajena.nirnay.core.Fact.RowId;
 import io.github.airajena.nirnay.core.Money;
-import io.github.airajena.nirnay.messaging.Ids;
 import io.github.airajena.nirnay.messaging.Times;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -171,29 +170,6 @@ class BankFileStore {
         jdbc.sql("UPDATE attempt SET file_proof_at = :now WHERE id = :id AND file_proof_at IS NULL")
                 .param("now", Times.toSql(now))
                 .param("id", attemptId)
-                .update();
-    }
-
-    /** Money moved, and nobody knows why. Our books follow the bank anyway (G2). */
-    void postUnexplained(LoadedRow row, Instant now) {
-        Money bank = row.debit() ? row.amount().negated() : row.amount();
-        UUID posting = Ids.next(now);
-        insertEntry(posting, row, "BANK", bank, now);
-        insertEntry(posting, row, "UNEXPLAINED", bank.negated(), now);
-    }
-
-    private void insertEntry(UUID posting, LoadedRow row, String account, Money change, Instant now) {
-        jdbc.sql("""
-                INSERT INTO ledger_entry (posting_id, bank_code, file_date, row_number, account, delta_paise, created_at)
-                VALUES (:posting, :bank, :date, :number, :account, :delta, :now)
-                """)
-                .param("posting", posting)
-                .param("bank", row.key().bankCode())
-                .param("date", row.key().id().fileDate())
-                .param("number", row.key().id().rowNumber())
-                .param("account", account)
-                .param("delta", change.paise())
-                .param("now", Times.toSql(now))
                 .update();
     }
 

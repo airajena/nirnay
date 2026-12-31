@@ -81,6 +81,17 @@ public abstract class ServiceTest {
                 """).param("bank", bank).update();
     }
 
+    /** How much money may be at risk because of refunds in doubt. */
+    protected static void setRiskLimit(String bank, Money limit) {
+        owner.sql("UPDATE bank_risk SET limit_paise = ? WHERE bank_code = ?")
+                .params(limit.paise(), bank)
+                .update();
+    }
+
+    protected static Money openRisk(String bank) {
+        return paise("SELECT used_paise FROM bank_risk WHERE bank_code = ?", bank);
+    }
+
     protected StoredPayout accepted(Order order) {
         return ((Outcome.Accepted) payouts.request(order)).payout();
     }

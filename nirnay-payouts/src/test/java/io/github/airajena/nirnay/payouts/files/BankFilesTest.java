@@ -9,11 +9,11 @@ import io.github.airajena.nirnay.core.Account;
 import io.github.airajena.nirnay.core.Money;
 import io.github.airajena.nirnay.core.Status;
 import io.github.airajena.nirnay.payouts.FactKind;
+import io.github.airajena.nirnay.payouts.ReviewService;
 import io.github.airajena.nirnay.payouts.ServiceTest;
 import io.github.airajena.nirnay.payouts.StoredFact;
 import io.github.airajena.nirnay.payouts.StoredPayout;
 import io.github.airajena.nirnay.payouts.files.BankFileStore.FileId;
-import io.github.airajena.nirnay.payouts.files.BankFileStore.LoadedRow;
 import io.github.airajena.nirnay.payouts.files.BankFileStore.RowKey;
 import io.github.airajena.nirnay.payouts.files.FileLoader.Outcome;
 import java.io.IOException;
@@ -68,6 +68,9 @@ class BankFilesTest extends ServiceTest {
 
     @Autowired
     private BankFileStore store;
+
+    @Autowired
+    private ReviewService reviews;
 
     @Autowired
     private TransactionTemplate transaction;
@@ -166,6 +169,11 @@ class BankFilesTest extends ServiceTest {
 
         assertThat(bankAccount()).isEqualTo(Money.ofPaise(-1_300));
         assertThat(balance("UNEXPLAINED")).isEqualTo(Money.ofPaise(1_300));
+        assertThat(owner.sql("SELECT count(*) FROM review_case WHERE bank_code = ? AND closed_at IS NULL")
+                        .param(bank)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(2);
     }
 
     /** FR-31: in no file means not paid, so the next attempt is safe. */
@@ -305,7 +313,7 @@ class BankFilesTest extends ServiceTest {
                 }
             };
             try {
-                new FileApplier(transaction, dying, facts, Clock.systemUTC()).applyRows();
+                new FileApplier(transaction, dying, facts, reviews, Clock.systemUTC()).applyRows();
             } catch (DataAccessResourceFailureException e) {
                 // Died.
             }
@@ -323,15 +331,15 @@ class BankFilesTest extends ServiceTest {
         load(day, "A|DEBIT|1", "B|DEBIT|2", "C|DEBIT|4");
         BankFileStore failing = new BankFileStore(jdbc, batches) {
             @Override
-            void postUnexplained(LoadedRow row, Instant now) {
-                if (row.amount().paise() == 1) {
+            void markApplied(RowKey row, Instant now) {
+                if (row.id().rowNumber() == 1) {
                     throw new IllegalStateException("planted mistake");
                 }
-                super.postUnexplained(row, now);
+                super.markApplied(row, now);
             }
         };
 
-        new FileApplier(transaction, failing, facts, Clock.systemUTC()).applyRows();
+        new FileApplier(transaction, failing, facts, reviews, Clock.systemUTC()).applyRows();
         assertThat(bankAccount()).isEqualTo(Money.ofPaise(-6));
 
         applier.applyRows();

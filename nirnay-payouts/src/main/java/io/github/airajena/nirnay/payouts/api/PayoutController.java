@@ -36,7 +36,7 @@ final class PayoutController {
     @PostMapping
     ResponseEntity<PayoutView> request(
             @RequestAttribute(Caller.ATTRIBUTE) Caller caller,
-            @RequestHeader(name = "Idempotency-Key", required = false) @Nullable String idempotencyKey,
+            @RequestHeader(name = IdempotencyKey.HEADER, required = false) @Nullable String idempotencyKey,
             @RequestBody PayoutRequest request) {
         caller.mustBe(Caller.Role.CLIENT);
         return switch (payouts.request(request.toOrder(caller.name(), idempotencyKey))) {

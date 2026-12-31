@@ -1,6 +1,6 @@
 # 04 · API
 
-> What clients and operators can call on `nirnay-payouts`. The bank callback on `nirnay-gateway` is in [05](05-messages-and-files.md#4-callbacks). The exact contract is the [OpenAPI file](../nirnay-payouts/src/main/resources/openapi.yaml). The tests compare every answer of the service with it. Review cases are added in milestone M8.
+> What clients and operators can call on `nirnay-payouts`. The bank callback on `nirnay-gateway` is in [05](05-messages-and-files.md#4-callbacks). The exact contract is the [OpenAPI file](../nirnay-payouts/src/main/resources/openapi.yaml). The tests compare every answer of the service with it.
 
 ## 1. Conventions
 
@@ -104,6 +104,26 @@ A client should treat `PAID` with `provisional: true` as paid for display, and w
 
 The amount can be a part of the open amount, never more. The person is taken from the API key, not from the request. An `Idempotency-Key` is required here too. The case closes when its reason is gone.
 
+`DEADLINE_MISSED` has no action. The money is still held, and the next evidence settles it or uses room that became free in the meantime. The case tells people that a customer is waiting.
+
+The answer, and also the answer of `GET /v1/review-cases/{id}`:
+
+```json
+{
+  "id": 17,
+  "payoutId": "0198f3a2-…",
+  "bankCode": "BANK_C",
+  "reasons": ["MONEY_AT_RISK"],
+  "openPaise": 250000,
+  "openedAt": "2027-01-11T20:00:00+05:30",
+  "resolutions": [
+    { "at": "2027-01-12T11:05:00+05:30", "action": "RECOVER", "amountPaise": 150000, "note": "Agreed by phone", "by": "asha" }
+  ]
+}
+```
+
+A case about a file row has `fileRow` with `fileDate`, `rowNumber` and `reference` instead of `payoutId`. The list returns `items`, the oldest first and up to 50, and a `nextCursor` if there are more.
+
 ## 3. Errors
 
 | Status | `code` | When |
@@ -113,10 +133,10 @@ The amount can be a part of the open amount, never more. The person is taken fro
 | 403 | `FORBIDDEN` | The key has the wrong role |
 | 404 | `NOT_FOUND` | No such object, or not yours |
 | 409 | `INSUFFICIENT_BALANCE` | The payout is larger than the available balance |
-| 409 | `NOT_ALLOWED_NOW` | The action does not fit the case any more |
+| 409 | `NOT_ALLOWED_NOW` | The action does not fit the case, or not any more |
 | 422 | `IDEMPOTENCY_KEY_REUSED` | Same key, different body |
 | 503 | `UNAVAILABLE` | The database cannot be reached. Safe to repeat with the same key |
 
 ## 4. Idempotency
 
-The key belongs to the client and is stored with a SHA-256 hash of the parsed request, in the same transaction as the payout. The same key and request always return the same payout with its **current** status. Two equal requests at the same moment create one payout: the unique key lets one through, and the other reads the result. Keys are kept as long as the payout.
+The key belongs to the client and is stored with a SHA-256 hash of the parsed request, in the same transaction as the payout. The same key and request always return the same payout with its **current** status. Two equal requests at the same moment create one payout: the unique key lets one through, and the other reads the result. Keys are kept as long as the payout. For actions on a case, the key belongs to the case.

@@ -64,7 +64,7 @@ public record Attempt(Set<Fact> facts) {
     }
 
     /** Whether the bank says yes, its files say no, and no file is left that could settle it. */
-    boolean isDeadEnd() {
+    public boolean isDeadEnd() {
         return ruling() == Ruling.EVIDENCE_CONFLICTS && has(Signal.ABSENT);
     }
 
