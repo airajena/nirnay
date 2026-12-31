@@ -1,6 +1,6 @@
 # 04 · API
 
-> What clients and operators can call on `nirnay-payouts`. The bank callback on `nirnay-gateway` is in [05](05-messages-and-files.md#4-callbacks). In milestone M3 this becomes an OpenAPI file, and the tests check the service against that file.
+> What clients and operators can call on `nirnay-payouts`. The bank callback on `nirnay-gateway` is in [05](05-messages-and-files.md#4-callbacks). The exact contract is the [OpenAPI file](../nirnay-payouts/src/main/resources/openapi.yaml). The tests compare every answer of the service with it. Review cases are added in milestone M8.
 
 ## 1. Conventions
 
@@ -64,21 +64,22 @@ A client should treat `PAID` with `provisional: true` as paid for display, and w
 {
   "id": "0198f3a2-…",
   "status": "REFUNDED",
+  "provisional": false,
   "attempts": [
     {
       "number": 1,
       "verdict": "PAID",
       "ruling": "FILE_SHOWS_PAYMENT",
-      "because": "The bank's file lists a payment of 400000 paise.",
+      "because": "The bank's file lists the payment.",
       "history": [
         { "at": "2027-01-10T10:00:05+05:30", "what": "TIMEOUT", "proves": "nothing" },
-        { "at": "2027-01-10T10:01:35+05:30", "what": "NOT_FOUND", "proves": "nothing, this bank does not honour expiry" },
+        { "at": "2027-01-10T10:01:35+05:30", "what": "NOT_FOUND", "proves": "nothing, the request could still arrive" },
         { "at": "2027-01-11T20:00:00+05:30", "what": "SETTLED", "amountPaise": 400000, "proves": "paid" }
       ]
     }
   ],
   "decisions": [
-    { "at": "2027-01-11T16:00:00+05:30", "what": "GIVEN_BACK", "by": "refund deadline, outcome unknown" }
+    { "at": "2027-01-11T16:00:00+05:30", "what": "GIVEN_BACK", "amountPaise": 400000, "by": "refund deadline, outcome unknown" }
   ],
   "books": { "customer": 0, "hold": 0, "bank": -400000, "loss": 0, "risk": 400000 },
   "openCase": { "id": 17, "reasons": ["MONEY_AT_RISK"] }

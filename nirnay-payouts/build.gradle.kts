@@ -15,9 +15,19 @@ dependencies {
     implementation(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
 
+    testImplementation(libs.jackson.yaml)
+    testImplementation(libs.json.schema.validator)
     testImplementation(libs.postgresql)
     testImplementation(libs.spring.boot.test)
     testImplementation(libs.testcontainers.postgresql)
+}
+
+tasks.register<JavaExec>("createApiKey") {
+    group = "application"
+    description = "Creates an API key: --args=\"<owner> CLIENT\" or --args=\"<owner> OPERATOR\""
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "io.github.airajena.nirnay.payouts.api.CreateApiKey"
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 
 tasks.test {

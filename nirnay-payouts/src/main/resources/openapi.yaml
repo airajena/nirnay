@@ -1,0 +1,230 @@
+# The contract of nirnay-payouts. Every answer in the tests is checked against this file. Explained in docs/04-api.md.
+openapi: 3.1.0
+info:
+  title: Nirnay payouts
+  version: 1.0.0
+  description: Requests payouts, and tells what became of them.
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: http://127.0.0.1:8080
+security:
+  - apiKey: []
+
+paths:
+  /v1/payouts:
+    post:
+      operationId: requestPayout
+      summary: Request a payout
+      description: The money is held when the answer is sent. The same key and body again return the same payout.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayoutRequest' }
+      responses:
+        '202':
+          description: The payout will be worked on. This does not promise that it succeeds.
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payout' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+
+  /v1/payouts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PayoutId'
+    get:
+      operationId: getPayout
+      summary: Current status
+      responses:
+        '200':
+          description: The payout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payout' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+
+  /v1/payouts/{id}/explanation:
+    parameters:
+      - $ref: '#/components/parameters/PayoutId'
+    get:
+      operationId: explainPayout
+      summary: Why the payout has its status
+      responses:
+        '200':
+          description: Every message, ruling and decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Explanation' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    apiKey: { type: http, scheme: bearer }
+
+  parameters:
+    PayoutId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Problem:
+      description: What went wrong
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    PayoutRequest:
+      type: object
+      additionalProperties: false
+      required: [accountId, amountPaise, bankCode, beneficiaryToken]
+      properties:
+        accountId: { type: string, format: uuid }
+        amountPaise: { type: integer, format: int64, minimum: 1 }
+        bankCode: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+        beneficiaryToken: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+
+    Status:
+      type: string
+      enum: [PROCESSING, PAID, FAILED, RETURNED, REFUNDED, IN_REVIEW]
+
+    Payout:
+      type: object
+      additionalProperties: false
+      required: [id, status, provisional, amountPaise, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/Status' }
+        provisional:
+          type: boolean
+          description: Whether the outcome can still change without a return by the bank
+        amountPaise: { type: integer, format: int64, minimum: 1 }
+        createdAt: { type: string, format: date-time }
+
+    Explanation:
+      type: object
+      additionalProperties: false
+      required: [id, status, provisional, attempts, decisions]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/Status' }
+        provisional: { type: boolean }
+        attempts:
+          type: array
+          items: { $ref: '#/components/schemas/Attempt' }
+        decisions:
+          type: array
+          items: { $ref: '#/components/schemas/Decision' }
+        books:
+          description: Only for operators. Positive is a debit
+          $ref: '#/components/schemas/Books'
+
+    Attempt:
+      type: object
+      additionalProperties: false
+      required: [number, verdict, ruling, because, history]
+      properties:
+        number: { type: integer, minimum: 1, maximum: 3 }
+        verdict: { type: string, enum: [PAID, NOT_PAID, RETURNED, CONFLICT, UNKNOWN] }
+        ruling:
+          type: string
+          enum:
+            - FILE_SHOWS_PAYMENT
+            - FILE_SHOWS_RETURN
+            - BANK_CONFIRMED_NOT_PAID
+            - EVIDENCE_CONFLICTS
+            - BANK_REPORTED_SUCCESS
+            - PROVEN_NOT_PAID
+            - NO_PROOF
+        because: { type: string }
+        history:
+          type: array
+          items: { $ref: '#/components/schemas/Message' }
+
+    Message:
+      type: object
+      additionalProperties: false
+      required: [at, what, proves]
+      properties:
+        at: { type: string, format: date-time }
+        what:
+          type: string
+          enum:
+            - NOT_SENT
+            - SUCCESS
+            - DECLINED
+            - REFUSED
+            - NOT_FOUND_FINAL
+            - ABSENT
+            - CONFIRMED_NOT_PAID
+            - SETTLED
+            - RETURNED
+            - TIMEOUT
+            - PENDING
+            - NOT_FOUND
+        amountPaise: { type: integer, format: int64, minimum: 1 }
+        proves: { type: string }
+
+    Decision:
+      type: object
+      additionalProperties: false
+      required: [at, what, amountPaise]
+      properties:
+        at: { type: string, format: date-time }
+        what: { type: string, enum: [GIVEN_BACK, RECOVERED, WRITTEN_OFF] }
+        amountPaise: { type: integer, format: int64 }
+        by: { type: string }
+
+    Books:
+      type: object
+      additionalProperties: false
+      required: [customer, hold, bank, loss, risk]
+      properties:
+        customer: { type: integer, format: int64 }
+        hold: { type: integer, format: int64 }
+        bank: { type: integer, format: int64 }
+        loss: { type: integer, format: int64 }
+        risk: { type: integer, format: int64 }
+
+    Problem:
+      type: object
+      required: [title, status, detail, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - UNAUTHENTICATED
+            - FORBIDDEN
+            - NOT_FOUND
+            - INSUFFICIENT_BALANCE
+            - IDEMPOTENCY_KEY_REUSED
+            - INTERNAL
+            - UNAVAILABLE
