@@ -20,6 +20,7 @@ fun simulationTask(name: String, main: String, about: String) = tasks.register<J
 }
 
 simulationTask("simulate", "Simulate", "Checks the guarantees: --args=\"--seeds 100000\", or shows one run: --args=\"--seed 42 --bank C\"")
+simulationTask("compare", "Compare", "Experiments E1 and E2: --args=\"--payouts 25000\"")
 
 // Every build runs a small number of seeds. More: ./gradlew :nirnay-sim:test -Dnirnay.seeds=100000
 tasks.test {
