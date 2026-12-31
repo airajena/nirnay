@@ -3,20 +3,34 @@ package io.github.airajena.nirnay.gateway;
 import io.github.airajena.nirnay.messaging.Message.BankFact.Kind;
 import java.io.IOException;
 import java.net.ConnectException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.apache.hc.client5.http.ConnectTimeoutException;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.ConnectionRequestTimeoutException;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.HttpEntity;
+import org.apache.hc.core5.http.HttpHeaders;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.util.TimeValue;
+import org.apache.hc.core5.util.Timeout;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -57,67 +71,99 @@ class BankClient {
     private record PaymentStatus(
             @Nullable String reference, @Nullable String status) {}
 
-    private static final int LONGEST_BODY = 16 * 1024;
+    private record Response(int code, String body) {
+
+        private static final int LONGEST_BODY = 16 * 1024;
+
+        static Response of(ClassicHttpResponse response) throws IOException {
+            HttpEntity entity = response.getEntity();
+            byte[] body = entity == null ? new byte[0] : entity.getContent().readNBytes(LONGEST_BODY + 1);
+            if (body.length > LONGEST_BODY) {
+                throw new IOException("the answer is too long");
+            }
+            return new Response(response.getCode(), new String(body, StandardCharsets.UTF_8));
+        }
+    }
 
     private final GatewaySettings settings;
     private final JsonMapper json = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .build();
-    private final Map<String, HttpClient> clients = new HashMap<>();
+    private final Map<String, CloseableHttpClient> clients = new HashMap<>();
+    private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
 
     BankClient(GatewaySettings settings) {
         this.settings = settings;
         // Banks share nothing, not even connections.
-        settings.callbackSecrets()
-                .keySet()
-                .forEach(bank -> clients.put(
-                        bank,
-                        HttpClient.newBuilder()
-                                .version(HttpClient.Version.HTTP_1_1)
-                                .connectTimeout(settings.callTimeout())
-                                .build()));
+        settings.callbackSecrets().keySet().forEach(bank -> clients.put(bank, newClient(settings)));
+    }
+
+    /**
+     * The client of the JDK repeats a GET whose connection breaks, and that cannot be turned off. Such a check would be
+     * missing in every count and limit, just when the bank is in trouble (found by the system test).
+     */
+    private static CloseableHttpClient newClient(GatewaySettings settings) {
+        Timeout timeout = Timeout.of(settings.callTimeout());
+        // Shorter than the whole call, so that we learn for sure that there was no connection.
+        Timeout connecting = Timeout.of(settings.callTimeout().dividedBy(2));
+        // One lane sends and one lane asks.
+        int connections = 2 * settings.callsPerBank();
+        return HttpClients.custom()
+                .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                        .setMaxConnTotal(connections)
+                        .setMaxConnPerRoute(connections)
+                        .setDefaultConnectionConfig(ConnectionConfig.custom()
+                                .setConnectTimeout(connecting)
+                                .setSocketTimeout(timeout)
+                                // A payment on a connection that the bank has closed already would be in doubt for
+                                // hours.
+                                .setValidateAfterInactivity(TimeValue.ZERO_MILLISECONDS)
+                                .build())
+                        .build())
+                .setDefaultRequestConfig(RequestConfig.custom()
+                        .setConnectionRequestTimeout(connecting)
+                        .build())
+                .disableAutomaticRetries()
+                .disableRedirectHandling()
+                .disableCookieManagement()
+                .disableAuthCaching()
+                .build();
     }
 
     /** Sends a payment. The caller has to make sure that this happens only once. */
     Answer pay(SendTask task) {
         String body = json.writeValueAsString(new PaymentRequest(
                 task.bankReference(), task.amountPaise(), task.beneficiaryToken(), task.sendBefore()));
-        return call(
-                task.bankCode(),
-                task.bankReference(),
-                request(task.bankCode(), "")
-                        .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(body))
-                        .build());
+        HttpPost request = new HttpPost(address(task.bankCode(), ""));
+        request.setEntity(new StringEntity(body, ContentType.APPLICATION_JSON));
+        return call(task.bankCode(), task.bankReference(), request);
     }
 
     Answer find(String bankCode, String reference) {
-        return call(bankCode, reference, request(bankCode, "/" + reference).build());
+        return call(bankCode, reference, new HttpGet(address(bankCode, "/" + reference)));
     }
 
-    private HttpRequest.Builder request(String bankCode, String path) {
-        return HttpRequest.newBuilder(URI.create(settings.bankUrl() + "/" + bankCode + "/payments" + path))
-                .header("Authorization", "Bearer " + settings.paymentKey());
+    private String address(String bankCode, String path) {
+        return settings.bankUrl() + "/" + bankCode + "/payments" + path;
     }
 
-    private Answer call(String bankCode, String reference, HttpRequest request) {
-        HttpClient client = clients.get(bankCode);
+    private Answer call(String bankCode, String reference, HttpUriRequestBase request) {
+        CloseableHttpClient client = clients.get(bankCode);
         if (client == null) {
             throw new IllegalArgumentException("we do not know the bank " + bankCode);
         }
+        request.setHeader(HttpHeaders.AUTHORIZATION, "Bearer " + settings.paymentKey());
         Duration timeout = settings.callTimeout();
-        // HttpRequest.timeout() ends with the headers, and a bank can also be slow in the middle of a body.
-        CompletableFuture<HttpResponse<byte[]>> call =
-                client.sendAsync(request, BodyHandlers.limiting(BodyHandlers.ofByteArray(), LONGEST_BODY));
+        // The timeouts of a client start again with every byte, and a bank can also be slow in the middle of a body.
+        Future<Response> call = calls.submit(() -> client.execute(request, Response::of));
         try {
             return read(call.get(timeout.toMillis(), TimeUnit.MILLISECONDS), reference);
         } catch (TimeoutException e) {
-            call.cancel(true);
+            request.cancel();
             return nothing("no answer in " + timeout.toMillis() + " ms");
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
-            // Connecting took too long, or nobody listens. The request itself was never written.
-            if (cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException) {
+            if (neverConnected(cause)) {
                 return new Answer(Kind.TIMEOUT, "no connection", false);
             }
             if (cause instanceof IOException) {
@@ -125,14 +171,21 @@ class BankClient {
             }
             throw new IllegalStateException("the call failed in an unexpected way", cause);
         } catch (InterruptedException e) {
-            call.cancel(true);
+            request.cancel();
             Thread.currentThread().interrupt();
             return nothing("interrupted");
         }
     }
 
-    private Answer read(HttpResponse<byte[]> response, String reference) {
-        int code = response.statusCode();
+    /** Connecting took too long, or nobody listens. The request itself was never written. */
+    private static boolean neverConnected(@Nullable Throwable cause) {
+        return cause instanceof ConnectException
+                || cause instanceof ConnectTimeoutException
+                || cause instanceof ConnectionRequestTimeoutException;
+    }
+
+    private Answer read(Response response, String reference) {
+        int code = response.code();
         if (code != 200 && code != 404) {
             return nothing("HTTP " + code);
         }

@@ -97,6 +97,25 @@ class BankClientTest {
         }
     }
 
+    /** Many HTTP clients repeat a call that got no answer. A repeated payment pays twice, and a repeated check is uncounted. */
+    @Test
+    void neverRepeatsACallOnItsOwn() {
+        bank.onReference("fine", FakeBank.says("PAID"));
+        bank.onReference(REFERENCE, FakeBank.hangsUp());
+
+        for (boolean reusedConnection : List.of(false, true)) {
+            if (reusedConnection) {
+                client.find("BANK_A", "fine");
+            }
+            int before = bank.calls("", REFERENCE).size();
+
+            assertThat(client.find("BANK_A", REFERENCE).isUsable()).isFalse();
+            assertThat(client.pay(task()).reached()).isTrue();
+
+            assertThat(bank.calls("", REFERENCE)).hasSize(before + 2);
+        }
+    }
+
     @Test
     void aClosedPortMeansThatNothingWasSent() {
         URI nobody = bank.url();

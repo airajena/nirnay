@@ -77,6 +77,11 @@ final class FakeBank implements AutoCloseable {
         return (_, _) -> sleepUntilClosed();
     }
 
+    /** Takes the request and closes the connection. */
+    static Behaviour hangsUp() {
+        return (_, _) -> {};
+    }
+
     /** Sends the headers and the first bytes, and then nothing. */
     Behaviour stopsInTheMiddle() {
         return (exchange, _) -> {

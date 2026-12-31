@@ -12,6 +12,7 @@ dependencies {
     implementation(libs.spring.boot.flyway)
     implementation(libs.spring.boot.jdbc)
     implementation(libs.spring.boot.webmvc)
+    implementation(libs.apache.httpclient)
     implementation(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
 
